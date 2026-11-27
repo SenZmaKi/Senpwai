@@ -9,7 +9,8 @@ import 'package:senpwai/sources/animeheaven.dart' as heaven;
 import 'package:senpwai/sources/animepahe.dart' as pahe;
 import 'package:senpwai/sources/tokyoinsider.dart' as tokyo;
 
-/// Runs in the main isolate: source requests may need its browser transport.
+/// Runs in the extension worker; browser-gated requests are forwarded to the
+/// UI isolate by its network stack.
 /// Recovery never chooses another quality, audio track, or similarly named file.
 class HttpLinkRefresh {
   static final _lane = AsyncLimiter(1);
@@ -18,6 +19,10 @@ class HttpLinkRefresh {
     PreparedHttpDownloadJob job,
   ) async {
     final cancel = CancelToken();
+    // Nest under the caller's scope so cancelling the call stops the refresh.
+    currentRequestCancelToken()?.whenCancel.then((_) {
+      if (!cancel.isCancelled) cancel.cancel('Source recovery cancelled');
+    });
     final timeout = Timer(
       const Duration(seconds: 100),
       () => cancel.cancel('Source recovery timed out'),

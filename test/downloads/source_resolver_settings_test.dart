@@ -29,7 +29,7 @@ void main() {
   });
 
   test('enabled but unavailable locked source never falls back', () {
-    final resolver = DownloadSourceResolver();
+    const selection = SourceSelection(SourcePreferences());
     const matches = ResolvedSourceMatches(
       animeheavenMatch: SourceMatchState.failed('No match'),
       animepaheMatch: SourceMatchState.failed('Network unavailable'),
@@ -37,7 +37,7 @@ void main() {
       nyaaMatch: SourceMatchState.matched(true),
     );
     expect(
-      resolver.selectPreferredSource(
+      selection.selectPreferredSource(
         matches: matches,
         sourceSelectedByUser: true,
         selectedSource: AnimeSource.animepahe,
@@ -46,7 +46,7 @@ void main() {
       isNull,
     );
     expect(
-      resolver.selectPreferredSource(
+      selection.selectPreferredSource(
         matches: matches,
         sourceSelectedByUser: false,
         selectedSource: AnimeSource.animepahe,
@@ -57,16 +57,18 @@ void main() {
 
   for (final locked in [false, true]) {
     test('unavailable selected source: locked=$locked', () async {
+      const preferences = SourcePreferences(
+        enabledSources: {AnimeSource.nyaa},
+        priority: [AnimeSource.nyaa],
+      );
       final resolver = DownloadSourceResolver(
-        settings: const SourcePreferences(
-          enabledSources: {AnimeSource.nyaa},
-          priority: [AnimeSource.nyaa],
-        ),
+        settings: preferences,
         nyaaResolver: _FakeNyaaResolver(),
       );
+      const selection = SourceSelection(preferences);
       final matches = await resolver.resolveAll(_anime());
       expect(
-        resolver.selectPreferredSource(
+        selection.selectPreferredSource(
           matches: matches,
           sourceSelectedByUser: true,
           selectedSource: AnimeSource.animepahe,
@@ -75,7 +77,7 @@ void main() {
         locked ? isNull : AnimeSource.nyaa,
       );
       expect(
-        resolver.selectPreferredSource(
+        selection.selectPreferredSource(
           matches: matches,
           sourceSelectedByUser: true,
           selectedSource: AnimeSource.nyaa,
@@ -87,16 +89,17 @@ void main() {
   }
 
   test('source resolver honors enabled sources and priority', () async {
+    const preferences = SourcePreferences(
+      enabledSources: {AnimeSource.nyaa},
+      priority: [AnimeSource.animepahe, AnimeSource.nyaa],
+    );
     final resolver = DownloadSourceResolver(
-      settings: const SourcePreferences(
-        enabledSources: {AnimeSource.nyaa},
-        priority: [AnimeSource.animepahe, AnimeSource.nyaa],
-      ),
+      settings: preferences,
       nyaaResolver: _FakeNyaaResolver(),
     );
 
     final matches = await resolver.resolveAll(_anime());
-    final preferred = resolver.selectPreferredSource(
+    final preferred = const SourceSelection(preferences).selectPreferredSource(
       matches: matches,
       sourceSelectedByUser: false,
       selectedSource: null,

@@ -6,6 +6,7 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/manager.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
@@ -113,9 +114,11 @@ class TrackingNotifier extends Notifier<TrackingState> {
   ) async {
     final tracked = state.trackedById(anilistId);
     if (tracked == null) return const SourceMatchState.failed('Item removed');
-    return DownloadSourceResolver(
-      settings: ref.read(AppSettingsNotifier.provider).sources,
-    ).resolveSource(tracked.animeSnapshot, source);
+    return ExtensionHost.instance.resolveSource(
+      tracked.animeSnapshot,
+      source,
+      ref.read(AppSettingsNotifier.provider).sources,
+    );
   }
 
   Future<void> updateSource(int anilistId, AnimeSource? source) async {

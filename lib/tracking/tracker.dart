@@ -8,8 +8,8 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
 import 'package:senpwai/downloads/filler_episodes.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/request_coordinator.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/downloads/target_path_planner.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/log.dart';
@@ -68,7 +68,7 @@ class TrackingCheckResult {
 class AnimeTracker {
   final AnilistUnauthenticatedClient? _anilistClient;
   final DownloadTargetPlanner? _targetPlanner;
-  final AnimeDownloadCoordinator? _coordinator;
+  final ExtensionHost? _extensionHost;
   final AnimeFillerService? _fillerService;
   final TrackingAnimeLoader? _animeLoader;
   final TrackingLastEpisodeResolver? _lastEpisodeResolver;
@@ -79,7 +79,7 @@ class AnimeTracker {
   AnimeTracker({
     AnilistUnauthenticatedClient? anilistClient,
     DownloadTargetPlanner targetPlanner = const DownloadTargetPlanner(),
-    AnimeDownloadCoordinator? coordinator,
+    this._extensionHost,
     AnimeFillerService? fillerService,
     TrackingAnimeLoader? loadAnime,
     TrackingLastEpisodeResolver? resolveLastEpisode,
@@ -90,10 +90,6 @@ class AnimeTracker {
            ? (anilistClient ?? AnilistUnauthenticatedClient())
            : anilistClient,
        _targetPlanner = prepareBatch == null ? targetPlanner : null,
-       _coordinator = prepareBatch == null
-           ? (coordinator ??
-                 AnimeDownloadCoordinator(targetPlanner: targetPlanner))
-           : coordinator,
        _fillerService = loadFillers == null
            ? (fillerService ?? AnimeFillerService.instance)
            : fillerService,
@@ -371,9 +367,12 @@ class AnimeTracker {
     int endEpisode,
     List<int> requestedEpisodes,
   ) async {
-    final resolver = DownloadSourceResolver(settings: settings.sources);
-    final matches = await resolver.resolveAll(freshAnime);
-    final source = resolver.selectPreferredSource(
+    final extensionHost = _extensionHost ?? ExtensionHost.instance;
+    final matches = await extensionHost.resolveAll(
+      freshAnime,
+      settings.sources,
+    );
+    final source = SourceSelection(settings.sources).selectPreferredSource(
       matches: matches,
       sourceSelectedByUser: tracked.sourceSelectedByUser,
       selectedSource: tracked.preferredSource,
@@ -395,7 +394,7 @@ class AnimeTracker {
             customAnimeFolders: settings.downloads.customAnimeFolders,
           )).episodeDirectory;
     final fileIdentity = DownloadTargetPlanner.fileIdentityFor(freshAnime);
-    final batch = await _coordinator!.plan(
+    final batch = await extensionHost.plan(
       request: DownloadRequest(
         anime: freshAnime,
         source: source,

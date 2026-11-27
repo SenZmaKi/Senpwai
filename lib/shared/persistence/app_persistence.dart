@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:senpwai/extensions/extension_host.dart';
+import 'package:senpwai/extensions/extension_protocol.dart';
+import 'package:senpwai/extensions/isolate_extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/download/download_config.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
@@ -9,7 +12,6 @@ import 'package:senpwai/shared/persistence/app_image_cache.dart';
 import 'package:senpwai/shared/persistence/app_paths.dart';
 import 'package:senpwai/shared/persistence/secure_token_store.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
-import 'package:senpwai/shared/parallel.dart';
 import 'package:senpwai/shared/persistence/window_state_repository.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/tracking/repository.dart';
@@ -143,7 +145,9 @@ class AppPersistence {
     DownloadConfig.getInstance().updateMaxBytesPerSecond(
       settings.downloads.maxDownloadBytesPerSecond.toDouble(),
     );
-    NetConfig.initialize(paths: initializedPaths);
+    NetConfig.initialize(
+      cacheDirectory: initializedPaths.networkDioCacheDirectory,
+    );
     final netConfig = NetConfig.getInstance();
     netConfig.updateCacheTtls(
       liveSearch: settings.storage.liveSearchCacheTtl,
@@ -154,63 +158,51 @@ class AppPersistence {
       initializedPaths,
       maxSizeBytes: settings.storage.imageCacheMaxBytes,
     );
-    await GlobalDio.initialize(paths: initializedPaths);
+    await GlobalDio.initialize(
+      cookiesDirectory: initializedPaths.networkCookiesDirectory,
+    );
     BrowserTransportService.instance.updateIdleTimeout(
       settings.sources.browserTransportIdleTimeout,
     );
     await SourceDirectory.initialize(paths: initializedPaths);
-    applySourceConcurrencySettings(settings.sources);
-    SourceDirectory.changes.listen(
-      (_) => applySourceConcurrencySettings(AppPersistence.settings.sources),
+    _reconcileBrowserOrigins(SourceDirectory.instance);
+    SourceDirectory.changes.listen(_reconcileBrowserOrigins);
+    ExtensionHost.instance = IsolateExtensionHost(
+      config: ExtensionWorkerConfig(
+        appDataRootPath: initializedPaths.rootDirectory.path,
+        userAgent: netConfig.userAgent,
+      ),
+      browserTransport: BrowserTransportService.instance,
+      onOffline: (error) =>
+          GlobalDio.connectivityInterceptor?.reportOfflineNetworkError(error),
+      readSettings: () async {
+        await SourceDirectory.waitForRefresh();
+        return ExtensionWorkerSettings.from(
+          SourceDirectory.instance,
+          AppPersistence.settings,
+        );
+      },
     );
   }
 
-  static void applySourceConcurrencySettings(SourcePreferences preferences) {
-    final directory = SourceDirectory.instance;
-    final animeHeaven = preferences.animeHeavenRequestConcurrency;
-    final animePahe = preferences.animePaheRequestConcurrency;
-    final kwik = preferences.kwikRequestConcurrency;
-    final nyaa = preferences.nyaaRequestConcurrency;
-    final tokyoInsider = preferences.tokyoInsiderRequestConcurrency;
-    SourceConcurrencyLimits.instance.update(
-      animeHeaven: animeHeaven,
-      animePahe: animePahe,
-      kwik: kwik,
-      nyaa: nyaa,
-      tokyoInsider: tokyoInsider,
-    );
-    GlobalDio.updateHostConcurrencyLimits({
-      for (final host in directory.animeHeaven.allowedHosts) host: animeHeaven,
-      for (final host in directory.nyaa.allowedHosts) host: nyaa,
-      for (final host in directory.animePahe.allowedHosts) host: animePahe,
-      for (final host in directory.kwik.allowedHosts) host: kwik,
-      for (final host in directory.tokyoInsider.allowedHosts)
-        host: tokyoInsider,
-    });
-    GlobalDio.updateBrowserOrigins({
-      ..._browserOrigins(directory.animePahe),
-      ..._browserOrigins(directory.kwik),
-      ..._browserOrigins(directory.tokyoInsider),
-    });
-  }
-
-  static Map<String, Uri> _browserOrigins(SourceEndpoint endpoint) {
-    final baseUri = Uri.parse(endpoint.baseUrl);
-    return {
-      for (final host in endpoint.allowedHosts)
-        host: host == baseUri.host ? baseUri : Uri.https(host, '/'),
-    };
-  }
+  static void _reconcileBrowserOrigins(SourceDirectory directory) =>
+      BrowserTransportService.instance.reconcileOrigins(
+        directory.browserOrigins,
+      );
 
   static Future<void> clearNetworkSession() async {
     await Future.wait([
       GlobalDio.cookieJar.deleteAll(),
       BrowserTransportService.instance.clearSessions(),
+      ExtensionHost.instance.clearNetworkSession(),
     ]);
   }
 
   static Future<void> clearHttpCache() async {
-    await NetConfig.getInstance().cacheStore?.clean();
+    await Future.wait([
+      NetConfig.getInstance().cacheStore?.clean() ?? Future<void>.value(),
+      ExtensionHost.instance.clearHttpCache(),
+    ]);
   }
 
   static Future<void> clearImageCache() async {

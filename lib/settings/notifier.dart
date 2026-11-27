@@ -58,7 +58,6 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     BrowserTransportService.instance.updateIdleTimeout(
       settings.sources.browserTransportIdleTimeout,
     );
-    AppPersistence.applySourceConcurrencySettings(settings.sources);
   }
 
   Future<void> setBrightnessMode(BrightnessMode mode) {

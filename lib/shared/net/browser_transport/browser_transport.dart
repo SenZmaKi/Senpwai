@@ -37,6 +37,32 @@ class BrowserTransportRequest {
     required this.readyTimeout,
     required this.timeout,
   });
+
+  BrowserTransportRequest withUserCancel(VoidCallback? onUserCancel) =>
+      BrowserTransportRequest(
+        uri: uri,
+        bootstrapUri: bootstrapUri,
+        method: method,
+        headers: headers,
+        executionMode: executionMode,
+        navigationPolicy: navigationPolicy,
+        onUserCancel: onUserCancel,
+        referrer: referrer,
+        body: body,
+        readyTimeout: readyTimeout,
+        timeout: timeout,
+      );
+}
+
+/// Executes requests inside an embedded browser so challenge cookies and the
+/// browser fingerprint stay together.
+abstract interface class BrowserTransport {
+  Future<BrowserTransportResponse> send(
+    BrowserTransportRequest request, {
+    Future<void>? cancelFuture,
+  });
+
+  BrowserFormSessionBatch openFormSessionBatch(String host);
 }
 
 class BrowserTransportResponse {
@@ -60,6 +86,17 @@ class BrowserTransportException implements Exception {
 
   @override
   String toString() => 'BrowserTransportException: $message';
+}
+
+/// No embedded browser can serve this request right now, e.g. because the UI
+/// engine that hosts the WebViews is not running. Callers should retry later.
+class BrowserUnavailableException implements Exception {
+  final String message;
+
+  const BrowserUnavailableException(this.message);
+
+  @override
+  String toString() => 'BrowserUnavailableException: $message';
 }
 
 enum _ReadinessState { loading, ready, failed, closed }
@@ -132,7 +169,8 @@ class _SessionOperationLock {
   }
 }
 
-class BrowserTransportService extends ChangeNotifier {
+class BrowserTransportService extends ChangeNotifier
+    implements BrowserTransport {
   BrowserTransportService._();
 
   static final instance = BrowserTransportService._();
@@ -170,6 +208,7 @@ class BrowserTransportService extends ChangeNotifier {
     }
   }
 
+  @override
   Future<BrowserTransportResponse> send(
     BrowserTransportRequest request, {
     Future<void>? cancelFuture,
@@ -238,11 +277,12 @@ class BrowserTransportService extends ChangeNotifier {
     return resolved;
   }
 
+  @override
   BrowserFormSessionBatch openFormSessionBatch(String host) {
     final normalizedHost = host.toLowerCase();
     _formSessionBatchCounts[normalizedHost] =
         (_formSessionBatchCounts[normalizedHost] ?? 0) + 1;
-    return BrowserFormSessionBatch._(
+    return BrowserFormSessionBatch(
       () => _releaseFormSessionBatch(normalizedHost),
     );
   }
@@ -405,7 +445,7 @@ class BrowserFormSessionBatch {
   final Future<void> Function() _release;
   bool _released = false;
 
-  BrowserFormSessionBatch._(this._release);
+  BrowserFormSessionBatch(this._release);
 
   Future<void> close() async {
     if (_released) return;

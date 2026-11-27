@@ -105,6 +105,23 @@ class SourceDirectory {
     return update;
   }
 
+  /// Replaces this isolate's directory with one refreshed by another isolate.
+  static void adopt(SourceDirectory directory) => _instance = directory;
+
+  /// Origins of every host whose requests must run in the embedded browser.
+  Map<String, Uri> get browserOrigins => {
+    for (final endpoint in [animePahe, kwik, tokyoInsider])
+      ..._browserOrigins(endpoint),
+  };
+
+  static Map<String, Uri> _browserOrigins(SourceEndpoint endpoint) {
+    final baseUri = Uri.parse(endpoint.baseUrl);
+    return {
+      for (final host in endpoint.allowedHosts)
+        host: host == baseUri.host ? baseUri : Uri.https(host, '/'),
+    };
+  }
+
   /// Source operations await the launch refresh, while UI startup does not.
   static Future<void> waitForRefresh() async {
     await _refreshFuture;

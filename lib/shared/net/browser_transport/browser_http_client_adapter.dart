@@ -16,7 +16,7 @@ class BrowserHttpClientAdapter implements HttpClientAdapter {
     'user-agent',
   };
 
-  final BrowserTransportService transport;
+  final BrowserTransport transport;
   final BrowserRoutingPolicy routingPolicy;
 
   const BrowserHttpClientAdapter(this.transport, {required this.routingPolicy});

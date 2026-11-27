@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
@@ -8,7 +9,6 @@ import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/http_cache_defaults.dart';
 import 'package:senpwai/shared/net/http_transport.dart';
 import 'package:senpwai/shared/net/user_agents.dart';
-import 'package:senpwai/shared/persistence/app_paths.dart';
 
 final _log = Logger("senpwai.shared.net.net_config");
 
@@ -31,19 +31,25 @@ class NetConfig {
   Duration catalogueCacheTtl = HttpCacheDefaults.catalogueTtl;
   Duration referenceCacheTtl = HttpCacheDefaults.referenceTtl;
   late final HttpTransportConfig transport;
-  final AppPaths? paths;
+  final Directory? cacheDirectory;
   CacheStore? cacheStore;
 
-  NetConfig({this.paths}) {
-    transport = HttpTransportConfig(userAgent: getRandomUserAgent());
+  /// Isolates that share a download link must share its [userAgent].
+  NetConfig({this.cacheDirectory, String? userAgent}) {
+    transport = HttpTransportConfig(
+      userAgent: userAgent ?? getRandomUserAgent(),
+    );
   }
 
   String get userAgent => transport.userAgent;
 
   static NetConfig? _instance;
 
-  static void initialize({required AppPaths paths}) {
-    _instance = NetConfig(paths: paths);
+  static void initialize({
+    required Directory cacheDirectory,
+    String? userAgent,
+  }) {
+    _instance = NetConfig(cacheDirectory: cacheDirectory, userAgent: userAgent);
   }
 
   static NetConfig getInstance() {
@@ -55,9 +61,9 @@ class NetConfig {
     CachePolicy policy = CachePolicy.request,
     Duration? maxStale,
   }) {
-    cacheStore ??= paths == null
+    cacheStore ??= cacheDirectory == null
         ? MemCacheStore()
-        : FileCacheStore(paths!.networkDioCacheDirectory.path);
+        : FileCacheStore(cacheDirectory!.path);
     return CacheOptions(
       store: cacheStore,
       policy: policy,

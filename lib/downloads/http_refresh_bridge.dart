@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:senpwai/downloads/http_link_refresh.dart';
+import 'package:senpwai/extensions/extension_host.dart';
+import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/runtime_codec.dart';
 
-/// Source resolution lives in the UI isolate. Native transfer workers request
-/// access here without initializing another browser/session infrastructure.
+/// Transfer workers cannot reach sources themselves; they ask the UI isolate,
+/// which forwards the refresh to the [ExtensionHost].
 class HttpRefreshBridge {
   final void Function(Map<String, Object?>) send;
   final _pending = <String, Completer<PreparedHttpDownloadJob>>{};
@@ -83,11 +84,13 @@ class HttpRefreshBridge {
               )
               as PreparedHttpDownloadJob;
       result['job'] = DownloadRuntimeCodec.encodePreparedJob(
-        await HttpLinkRefresh.refresh(job),
+        await ExtensionHost.instance.refreshHttp(job),
       );
     } on Object catch (e) {
       result['retryable'] =
           e is TimeoutException ||
+          e is BrowserUnavailableException ||
+          (e is ExtensionHostException && e.retryable) ||
           (e is DioException &&
               (e.type != DioExceptionType.badResponse ||
                   e.response?.statusCode == 429 ||

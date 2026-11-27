@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -13,13 +15,13 @@ import 'package:senpwai/shared/net/interceptors/cookie_manager.dart';
 import 'package:senpwai/shared/net/interceptors/rate_limit.dart';
 import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/shared/net/request_cancellation_scope.dart';
-import 'package:senpwai/shared/persistence/app_paths.dart';
 
 class GlobalDio {
   GlobalDio._();
 
   static Dio? _instance;
   static CookieJar? _cookieJar;
+  static BrowserTransport? _browserTransport;
   static ConnectivityInterceptor? _connectivityInterceptor;
   static ConcurrencyInterceptor? _concurrencyInterceptor;
   static final BrowserRoutingPolicy browserRoutingPolicy =
@@ -33,6 +35,9 @@ class GlobalDio {
     return resolved;
   }
 
+  /// The browser that serves Cloudflare-gated hosts in this isolate, if any.
+  static BrowserTransport? get browserTransport => _browserTransport;
+
   static ConnectivityInterceptor? get connectivityInterceptor =>
       _connectivityInterceptor;
 
@@ -41,17 +46,23 @@ class GlobalDio {
   }
 
   static void updateBrowserOrigins(Map<String, Uri> origins) {
+    // Only hosts this isolate's browser can serve are routed to it.
+    if (_browserTransport == null) return;
     browserRoutingPolicy.replaceBrowserOrigins(origins);
-    BrowserTransportService.instance.reconcileOrigins(origins);
   }
 
-  static Future<void> initialize({required AppPaths paths}) async {
+  /// Without a [browserTransport] every request uses the native client.
+  static Future<void> initialize({
+    required Directory cookiesDirectory,
+    BrowserTransport? browserTransport,
+  }) async {
     if (_instance != null) {
       return;
     }
 
+    _browserTransport = browserTransport;
     final cookieJar = PersistCookieJar(
-      storage: FileStorage(paths.networkCookiesDirectory.path),
+      storage: FileStorage(cookiesDirectory.path),
     );
     _cookieJar = cookieJar;
     _instance = Dio();
@@ -73,11 +84,12 @@ class GlobalDio {
     );
     NetConfig.getInstance().attachToDio(_instance!);
     preferHttp2(_instance!);
+    if (browserTransport == null) return;
     final nativeAdapter = _instance!.httpClientAdapter;
     _instance!.httpClientAdapter = HybridHttpClientAdapter(
       nativeAdapter: nativeAdapter,
       browserAdapter: BrowserHttpClientAdapter(
-        BrowserTransportService.instance,
+        browserTransport,
         routingPolicy: browserRoutingPolicy,
       ),
       routingPolicy: browserRoutingPolicy,

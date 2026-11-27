@@ -12,8 +12,8 @@ import 'package:senpwai/downloads/filler_episodes.dart';
 import 'package:senpwai/downloads/manager.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/nyaa_recovery.dart';
-import 'package:senpwai/downloads/request_coordinator.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/downloads/target_path_planner.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/app_lifecycle.dart';
@@ -223,8 +223,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
   static const _filesystemWatchDebounce = Duration(milliseconds: 250);
 
   final AnilistAnimeBase _anime;
-  final DownloadSourceResolver? _sourceResolverOverride;
-  final AnimeDownloadCoordinator _coordinator;
+  final ExtensionHost? _extensionHostOverride;
   final DownloadTargetPlanner _targetPlanner;
   final AnimeFillerService _fillerService;
   Future<void>? _activeFilesystemRefresh;
@@ -237,12 +236,10 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
 
   AnimeDownloadSessionNotifier(
     this._anime, {
-    DownloadSourceResolver? sourceResolver,
-    AnimeDownloadCoordinator? coordinator,
+    ExtensionHost? extensionHost,
     DownloadTargetPlanner? targetPlanner,
     AnimeFillerService? fillerService,
-  }) : _sourceResolverOverride = sourceResolver,
-       _coordinator = coordinator ?? AnimeDownloadCoordinator(),
+  }) : _extensionHostOverride = extensionHost,
        _targetPlanner = targetPlanner ?? const DownloadTargetPlanner(),
        _fillerService = fillerService ?? AnimeFillerService.instance;
 
@@ -270,7 +267,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
       },
     );
     ref.listen(AppSettingsNotifier.provider.select((s) => s.sources), (_, _) {
-      if (_sourceResolverOverride == null) unawaited(_resolveSources());
+      unawaited(_resolveSources());
     });
     ref.listen(AppSettingsNotifier.provider.select((s) => s.downloads), (_, _) {
       if (!state.downloadFolderSelectedByUser) {
@@ -311,6 +308,9 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
   }
 
   AnimeDownloadSessionState get currentState => state;
+
+  ExtensionHost get _extensionHost =>
+      _extensionHostOverride ?? ExtensionHost.instance;
 
   int get _defaultAvailableEpisode {
     final availableEpisodes = _availableEpisodesForAnime(_anime);
@@ -527,18 +527,15 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
   }
 
   Future<void> _resolveSources() async {
-    final sourceResolver =
-        _sourceResolverOverride ??
-        DownloadSourceResolver(
-          settings: ref.read(AppSettingsNotifier.provider).sources,
-        );
+    final preferences = ref.read(AppSettingsNotifier.provider).sources;
     final matches = await traceAsync(
       'anime_sources.resolve_all',
-      () => sourceResolver.resolveAll(_anime),
+      () => _extensionHost.resolveAll(_anime, preferences),
       arguments: {'anilistId': _anime.id},
     );
     if (!ref.mounted) return;
-    final preferredSource = sourceResolver.selectPreferredSource(
+    final selection = SourceSelection(preferences);
+    final preferredSource = selection.selectPreferredSource(
       matches: matches,
       sourceSelectedByUser: state.sourceSelectedByUser,
       selectedSource: state.selectedSource,
@@ -546,7 +543,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
     final shouldPreserveUserSelection =
         state.sourceSelectedByUser &&
         state.selectedSource != null &&
-        sourceResolver.isSourceAvailable(matches, state.selectedSource!);
+        selection.isSourceAvailable(matches, state.selectedSource!);
     state = state.copyWith(
       animeheavenMatch: matches.animeheavenMatch,
       animepaheMatch: matches.animepaheMatch,
@@ -772,7 +769,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
       endEpisode: range.end,
       endEpisodeUsesLatest: endInput.trim().isEmpty,
     );
-    return _coordinator.plan(
+    return _extensionHost.plan(
       request: DownloadRequest(
         anime: state.anime,
         source: source,
@@ -822,7 +819,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
     required String query,
     NyaaManualSearchFilters filters = const NyaaManualSearchFilters(),
   }) async {
-    return _coordinator.searchNyaaManualCandidates(
+    return _extensionHost.searchNyaaManualCandidates(
       request: _buildNyaaDownloadRequest(),
       episodeNumber: episodeNumber,
       query: query,
@@ -834,7 +831,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
     required int episodeNumber,
     required NyaaManualSearchCandidate candidate,
   }) async {
-    return _coordinator.planManualNyaaEpisode(
+    return _extensionHost.planManualNyaaEpisode(
       request: _buildNyaaDownloadRequest(),
       episodeNumber: episodeNumber,
       candidate: candidate,

@@ -29,6 +29,10 @@ class ConnectivityInterceptor extends Interceptor {
     _onOfflineNetworkError = callback;
   }
 
+  /// Reports a request another isolate queued while offline, sharing this
+  /// interceptor's notification debounce.
+  void reportOfflineNetworkError(DioException error) => _notifyOffline(error);
+
   @override
   Future<void> onError(
     DioException err,

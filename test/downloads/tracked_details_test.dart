@@ -7,6 +7,8 @@ import 'package:senpwai/downloads/anime_download_session.dart';
 import 'package:senpwai/downloads/manager.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/extensions/extension_host.dart';
+import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/tracking/models.dart';
@@ -47,7 +49,7 @@ void main() {
           AnimeDownloadSessionNotifier.provider.overrideWith2(
             (value) => AnimeDownloadSessionNotifier(
               value,
-              sourceResolver: _Resolver(),
+              extensionHost: _Extensions(),
             ),
           ),
           DownloadManagerNotifier.provider.overrideWith(_Downloads.new),
@@ -99,15 +101,17 @@ void main() {
   );
 }
 
-class _Resolver extends DownloadSourceResolver {
+class _Extensions extends Fake implements ExtensionHost {
   @override
-  Future<ResolvedSourceMatches> resolveAll(AnilistAnimeBase anime) async =>
-      const ResolvedSourceMatches(
-        animeheavenMatch: SourceMatchState.failed('No match'),
-        animepaheMatch: SourceMatchState.failed('No match'),
-        tokyoinsiderMatch: SourceMatchState.failed('No match'),
-        nyaaMatch: SourceMatchState.matched(true),
-      );
+  Future<ResolvedSourceMatches> resolveAll(
+    AnilistAnimeBase anime,
+    SourcePreferences preferences,
+  ) async => const ResolvedSourceMatches(
+    animeheavenMatch: SourceMatchState.failed('No match'),
+    animepaheMatch: SourceMatchState.failed('No match'),
+    tokyoinsiderMatch: SourceMatchState.failed('No match'),
+    nyaaMatch: SourceMatchState.matched(true),
+  );
 }
 
 class _Downloads extends DownloadManagerNotifier {

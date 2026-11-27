@@ -635,7 +635,7 @@ class Source {
         extra: {
           browserExecutionModeExtraKey: BrowserExecutionMode.submitForm,
           browserNavigationPolicyExtraKey: BrowserNavigationPolicy(
-            accepts: _isKwikDownloadDestination,
+            accepts: _kwikDownloadDestinationPolicy(Constants.kwikDomain),
           ),
         },
         headers: {
@@ -687,18 +687,6 @@ class Source {
     return directDownloadLink;
   }
 
-  bool _isKwikDownloadDestination(Uri uri) {
-    if (uri.scheme != 'https' || uri.host == Constants.kwikDomain) {
-      return false;
-    }
-    final fileName = uri.queryParameters['file'];
-    if (fileName != null && fileName.trim().isNotEmpty) return true;
-    return RegExp(
-      r'\.(?:mp4|mkv|webm)$',
-      caseSensitive: false,
-    ).hasMatch(uri.path);
-  }
-
   Future<DirectDownloadLink> fetchDirectDownloadLink({
     required DownloadLink downloadLink,
   }) async {
@@ -744,9 +732,10 @@ class Source {
     return directDownloadLink;
   }
 
-  BrowserFormSessionBatch openKwikLinkResolverBatch() => BrowserTransportService
-      .instance
-      .openFormSessionBatch(Constants.kwikDomain);
+  /// Without a browser the form requests fail on their own; nothing to hold.
+  BrowserFormSessionBatch openKwikLinkResolverBatch() =>
+      GlobalDio.browserTransport?.openFormSessionBatch(Constants.kwikDomain) ??
+      BrowserFormSessionBatch(() async {});
 
   Future<Response<String>> _fetchPaheBridgePage(DownloadLink downloadLink) =>
       _dio.get<String>(
@@ -762,3 +751,15 @@ class Source {
         ),
       );
 }
+
+/// The browser evaluates this policy in another isolate, so it must only
+/// capture sendable values.
+bool Function(Uri) _kwikDownloadDestinationPolicy(String kwikDomain) => (uri) {
+  if (uri.scheme != 'https' || uri.host == kwikDomain) return false;
+  final fileName = uri.queryParameters['file'];
+  if (fileName != null && fileName.trim().isNotEmpty) return true;
+  return RegExp(
+    r'\.(?:mp4|mkv|webm)$',
+    caseSensitive: false,
+  ).hasMatch(uri.path);
+};

@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:senpwai/anilist/enums.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
+import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/tracking/models.dart';
@@ -170,6 +172,30 @@ void main() {
     expect(result.events, isEmpty);
   });
 
+  test('resolves and plans through the extension host', () async {
+    final extensions = _RecordingExtensions();
+    final tracker = AnimeTracker(
+      now: () => checkedAt,
+      loadAnime: (_) async => _anime(episode: 3, episodes: 12),
+      resolveLastEpisode: (_, _) async => 1,
+      loadFillers: (_, _) async => const {},
+      extensionHost: extensions,
+    );
+
+    final result = await _check(tracker, [_tracked()]);
+
+    expect(extensions.resolvedAnimeId, 1);
+    expect(
+      extensions.resolvedPreferences?.enabledSources,
+      const AppSettings().sources.enabledSources,
+    );
+    final request = extensions.plannedRequest!;
+    expect(request.source, AnimeSource.nyaa);
+    expect(request.episodeNumbers, [2]);
+    expect(request.downloadFolder, 'D:/Anime/Test');
+    expect(result.queuedEpisodeCount, 1);
+  });
+
   test('isolates one title failure and continues checking the rest', () async {
     final tracker = AnimeTracker(
       now: () => checkedAt,
@@ -252,3 +278,36 @@ PreparedHttpDownloadJob _job() => const PreparedHttpDownloadJob(
   fileName: 'Test 1 - 02.mkv',
   episodeNumber: 2,
 );
+
+class _RecordingExtensions extends Fake implements ExtensionHost {
+  int? resolvedAnimeId;
+  SourcePreferences? resolvedPreferences;
+  DownloadRequest? plannedRequest;
+
+  @override
+  Future<ResolvedSourceMatches> resolveAll(
+    AnilistAnimeBase anime,
+    SourcePreferences preferences,
+  ) async {
+    resolvedAnimeId = anime.id;
+    resolvedPreferences = preferences;
+    return const ResolvedSourceMatches(
+      animeheavenMatch: SourceMatchState.failed('No match'),
+      animepaheMatch: SourceMatchState.failed('No match'),
+      tokyoinsiderMatch: SourceMatchState.failed('No match'),
+      nyaaMatch: SourceMatchState.matched(true),
+    );
+  }
+
+  @override
+  Future<PreparedDownloadBatch> plan({
+    required DownloadRequest request,
+    Object? animeheavenMatch,
+    Object? animepaheMatch,
+    Object? tokyoinsiderMatch,
+    DownloadPlanningProgressCallback? onProgress,
+  }) async {
+    plannedRequest = request;
+    return PreparedDownloadBatch(jobs: [_job()]);
+  }
+}

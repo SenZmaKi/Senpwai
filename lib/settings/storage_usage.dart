@@ -21,8 +21,14 @@ Future<AppStorageUsage> calculateAppStorageUsage(AppPaths paths) async {
     paths.imageCacheDirectory,
     paths.imageCacheMetadataDirectory,
   ]);
-  final httpCacheBytes = await _directorySize(paths.networkDioCacheDirectory);
-  final networkSessionBytes = await _sumPaths([paths.networkCookiesDirectory]);
+  final httpCacheBytes = await _sumPaths([
+    paths.networkDioCacheDirectory,
+    paths.extensionDioCacheDirectory,
+  ]);
+  final networkSessionBytes = await _sumPaths([
+    paths.networkCookiesDirectory,
+    paths.extensionCookiesDirectory,
+  ]);
   return AppStorageUsage(
     imageCacheBytes: imageCacheBytes,
     httpCacheBytes: httpCacheBytes,

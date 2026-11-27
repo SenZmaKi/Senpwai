@@ -13,8 +13,12 @@ Future<T> runWithRequestCancelToken<T>(
   Future<T> Function() operation,
 ) => runZoned(operation, zoneValues: {_cancelTokenZoneKey: cancelToken});
 
+/// The token installed by the innermost [runWithRequestCancelToken], if any.
+CancelToken? currentRequestCancelToken() =>
+    Zone.current[_cancelTokenZoneKey] as CancelToken?;
+
 void throwIfRequestScopeCancelled() {
-  final cancelToken = Zone.current[_cancelTokenZoneKey] as CancelToken?;
+  final cancelToken = currentRequestCancelToken();
   if (cancelToken?.isCancelled ?? false) {
     throw const RequestScopeCancelled();
   }
@@ -25,7 +29,7 @@ class ScopedCancelTokenInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    options.cancelToken ??= Zone.current[_cancelTokenZoneKey] as CancelToken?;
+    options.cancelToken ??= currentRequestCancelToken();
     handler.next(options);
   }
 }

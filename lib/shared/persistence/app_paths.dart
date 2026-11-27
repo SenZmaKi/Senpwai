@@ -12,6 +12,9 @@ class AppPaths {
   final Directory networkDirectory;
   final Directory networkCookiesDirectory;
   final Directory networkDioCacheDirectory;
+  final Directory extensionNetworkDirectory;
+  final Directory extensionCookiesDirectory;
+  final Directory extensionDioCacheDirectory;
   final File sourceDirectoryFile;
   final File sourceDirectoryFetchStateFile;
   final Directory cacheDirectory;
@@ -33,6 +36,9 @@ class AppPaths {
     required this.networkDirectory,
     required this.networkCookiesDirectory,
     required this.networkDioCacheDirectory,
+    required this.extensionNetworkDirectory,
+    required this.extensionCookiesDirectory,
+    required this.extensionDioCacheDirectory,
     required this.sourceDirectoryFile,
     required this.sourceDirectoryFetchStateFile,
     required this.cacheDirectory,
@@ -68,6 +74,16 @@ class AppPaths {
     final networkDioCacheDirectory = Directory(
       path.join(networkDirectory.path, 'dio_cache'),
     );
+    // Extensions run in their own isolate, so they own a separate session.
+    final extensionNetworkDirectory = Directory(
+      path.join(networkDirectory.path, 'extensions'),
+    );
+    final extensionCookiesDirectory = Directory(
+      path.join(extensionNetworkDirectory.path, 'cookies'),
+    );
+    final extensionDioCacheDirectory = Directory(
+      path.join(extensionNetworkDirectory.path, 'dio_cache'),
+    );
     final cacheDirectory = Directory(path.join(rootDirectory.path, 'cache'));
     final stateDirectory = Directory(path.join(rootDirectory.path, 'state'));
     final imageCacheDirectory = Directory(
@@ -93,6 +109,9 @@ class AppPaths {
       networkDirectory: networkDirectory,
       networkCookiesDirectory: networkCookiesDirectory,
       networkDioCacheDirectory: networkDioCacheDirectory,
+      extensionNetworkDirectory: extensionNetworkDirectory,
+      extensionCookiesDirectory: extensionCookiesDirectory,
+      extensionDioCacheDirectory: extensionDioCacheDirectory,
       sourceDirectoryFile: File(
         path.join(networkDirectory.path, 'source_directory.json'),
       ),
@@ -123,6 +142,8 @@ class AppPaths {
       networkDirectory.create(recursive: true),
       networkCookiesDirectory.create(recursive: true),
       networkDioCacheDirectory.create(recursive: true),
+      extensionCookiesDirectory.create(recursive: true),
+      extensionDioCacheDirectory.create(recursive: true),
       cacheDirectory.create(recursive: true),
       stateDirectory.create(recursive: true),
       imageCacheDirectory.create(recursive: true),

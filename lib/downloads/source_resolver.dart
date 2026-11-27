@@ -116,6 +116,14 @@ class DownloadSourceResolver {
       nyaaMatch: results[3] as SourceMatchState<bool>,
     );
   }
+}
+
+/// Picks a source from resolved matches. Pure, so the UI isolate can apply it
+/// to matches resolved by the extension runtime.
+class SourceSelection {
+  final SourcePreferences settings;
+
+  const SourceSelection(this.settings);
 
   AnimeSource? selectPreferredSource({
     required ResolvedSourceMatches matches,
