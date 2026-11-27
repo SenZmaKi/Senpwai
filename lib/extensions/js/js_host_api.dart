@@ -10,6 +10,8 @@ import 'package:html/parser.dart' as html;
 import 'package:senpwai/anitomy/anitomy.dart' as anitomy;
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/js/extension_manifest.dart';
+import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
+import 'package:senpwai/shared/net/browser_transport/routing.dart';
 import 'package:senpwai/shared/net/interceptors/cookie_manager.dart';
 import 'package:senpwai/shared/net/net.dart';
 import 'package:senpwai/shared/net/net_config.dart';
@@ -46,12 +48,43 @@ const _maxRedirects = 5;
 /// Bounds Dart-side memory an extension can hold outside its JS heap.
 const _maxHtmlNodesPerCall = 100000;
 
+/// How long form sessions outlive the extension's last call, so a planner
+/// resolving links one after another keeps reusing them.
+const _formSessionGrace = Duration(seconds: 5);
+
 class JsHostApi {
   final ExtensionManifest manifest;
   final Dio Function() _dio;
 
+  /// Browser form sessions are pooled per host while the extension is busy.
+  final _formBatches = <String, BrowserFormSessionBatch>{};
+  Timer? _formBatchRelease;
+
   JsHostApi(this.manifest, {Dio Function()? dio})
     : _dio = dio ?? GlobalDio.getInstance;
+
+  /// The extension started a call; pooled form sessions stay open.
+  void busy() {
+    _formBatchRelease?.cancel();
+    _formBatchRelease = null;
+  }
+
+  /// The extension has no calls left; pooled form sessions close soon.
+  void idle() {
+    if (_formBatches.isEmpty) return;
+    _formBatchRelease?.cancel();
+    _formBatchRelease = Timer(_formSessionGrace, releaseFormSessions);
+  }
+
+  void releaseFormSessions() {
+    _formBatchRelease?.cancel();
+    _formBatchRelease = null;
+    final batches = [..._formBatches.values];
+    _formBatches.clear();
+    for (final batch in batches) {
+      unawaited(batch.close());
+    }
+  }
 
   Future<Object?> handle(
     HtmlHandles handles,
@@ -94,6 +127,14 @@ class JsHostApi {
         GlobalDio.browserTransport != null &&
         GlobalDio.browserRoutingPolicy.browserOriginFor(uri.host) != null;
     var method = (args['method'] as String? ?? 'GET').toUpperCase();
+    final mode = _browserMode(args, uri, method);
+    final capture = args['captureNavigation'] as String?;
+    if (mode == BrowserExecutionMode.submitForm) {
+      _formBatches.putIfAbsent(
+        uri.host,
+        () => GlobalDio.browserTransport!.openFormSessionBatch(uri.host),
+      );
+    }
     Object? data = form ?? json ?? args['body'];
     for (var redirects = 0; ; redirects++) {
       final response = await _dio().requestUri<String>(
@@ -110,17 +151,26 @@ class JsHostApi {
               ? Headers.jsonContentType
               : null,
           responseType: ResponseType.plain,
-          followRedirects: browser,
+          followRedirects: browser && mode == BrowserExecutionMode.fetch,
           // Failing statuses must still reach the interceptors' onError,
-          // which retries rate limits.
+          // which retries rate limits. A captured navigation answers 302.
           validateStatus: (status) =>
               allowErrorStatus ||
               (status != null &&
                   status >= 200 &&
-                  status < (browser ? 300 : 400)),
+                  status <
+                      (browser && mode == BrowserExecutionMode.fetch
+                          ? 300
+                          : 400)),
           extra: {
             ...cache.toExtra(),
             if (args['cookies'] == false) skipCookieManagerExtraKey: true,
+            if (mode != BrowserExecutionMode.fetch)
+              browserExecutionModeExtraKey: mode,
+            if (capture != null)
+              browserNavigationPolicyExtraKey: BrowserNavigationPolicy(
+                accepts: _navigationCapture(capture),
+              ),
           },
         ),
       );
@@ -139,7 +189,11 @@ class JsHostApi {
         }
         continue;
       }
-      _checkRequestUri(response.realUri);
+      // A captured navigation leaves for a file host; the extension hands
+      // that URL back as a download, which is checked as one.
+      if (mode != BrowserExecutionMode.submitForm) {
+        _checkRequestUri(response.realUri);
+      }
       return {
         'status': status,
         'ok': status >= 200 && status < 300,
@@ -152,6 +206,57 @@ class JsHostApi {
       };
     }
   }
+
+  /// `browserMode` runs a browser-routed request as a page navigation or a
+  /// form submission instead of a fetch.
+  BrowserExecutionMode _browserMode(
+    Map<String, Object?> args,
+    Uri uri,
+    String method,
+  ) {
+    final mode = switch (args['browserMode'] as String? ?? 'fetch') {
+      'fetch' => BrowserExecutionMode.fetch,
+      'navigate' => BrowserExecutionMode.navigate,
+      'submitForm' => BrowserExecutionMode.submitForm,
+      final other => throw ExtensionHostException(
+        'Unknown browserMode "$other"',
+      ),
+    };
+    if (mode == BrowserExecutionMode.fetch) {
+      if (args['captureNavigation'] != null) {
+        throw const ExtensionHostException(
+          'captureNavigation needs browserMode "submitForm"',
+        );
+      }
+      return mode;
+    }
+    if (GlobalDio.browserTransport == null ||
+        GlobalDio.browserRoutingPolicy.browserOriginFor(uri.host) == null) {
+      throw ExtensionHostException(
+        'browserMode needs ${uri.host} to be one of the manifest\'s '
+        'browserHosts',
+      );
+    }
+    final (expected, requiresCapture) = switch (mode) {
+      BrowserExecutionMode.submitForm => ('POST', true),
+      _ => ('GET', false),
+    };
+    if (method != expected) {
+      throw ExtensionHostException(
+        'browserMode "${mode.name}" needs $expected',
+      );
+    }
+    if (requiresCapture && args['captureNavigation'] is! String) {
+      throw const ExtensionHostException(
+        'browserMode "submitForm" needs captureNavigation',
+      );
+    }
+    return mode;
+  }
+
+  /// Runs in the UI isolate, so it captures only the pattern string.
+  static bool Function(Uri) _navigationCapture(String pattern) =>
+      (uri) => RegExp(pattern).hasMatch(uri.toString());
 
   void _checkRequestUri(Uri uri) {
     if (uri.scheme != 'https' && uri.scheme != 'http') {

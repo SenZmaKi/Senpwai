@@ -10,7 +10,6 @@ import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
-import 'package:senpwai/sources/animepahe.dart' as animepahe;
 
 // The worker is spawned in the UI isolate's group, so messages carry these
 // objects directly instead of encoding them.
@@ -96,7 +95,7 @@ final class ResolveAllCall extends ExtensionCall<ResolvedSourceMatches> {
 final class PlanCall extends ExtensionCall<PreparedDownloadBatch> {
   final DownloadRequest request;
   final Object? animeheavenMatch;
-  final animepahe.AnimeResult? animepaheMatch;
+  final Object? animepaheMatch;
   final Object? tokyoinsiderMatch;
 
   const PlanCall({

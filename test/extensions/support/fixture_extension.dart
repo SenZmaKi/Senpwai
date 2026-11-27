@@ -124,6 +124,16 @@ registerExtension({
       async fetch(url, ctx) {
         return (await ctx.http.get(url)).status;
       },
+      async parseNames(names, ctx) {
+        return ctx.media.parseFileNames(names);
+      },
+      async submit(url, ctx) {
+        return (await ctx.http.post(url, {
+          form: { a: '1' },
+          browserMode: 'submitForm',
+          captureNavigation: '.*',
+        })).status;
+      },
       async malformedMetadata() {
         throw new SourceError('bad', 'not a map');
       },

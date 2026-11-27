@@ -9,6 +9,11 @@ class ExtensionAnime {
   final String title;
   final List<String> altTitles;
 
+  /// Release year and season (`winter`, `spring`, `summer`, `fall`). They
+  /// rank matches whose titles score alike, e.g. a remake and its original.
+  final int? year;
+  final String? season;
+
   /// Opaque JSON the extension gets back unchanged.
   final Object? data;
 
@@ -16,27 +21,43 @@ class ExtensionAnime {
     required this.id,
     required this.title,
     this.altTitles = const [],
+    this.year,
+    this.season,
     this.data,
   });
 
   List<String> get titles => [title, ...altTitles];
 
-  ExtensionAnime withAltTitles(List<String> altTitles) =>
-      ExtensionAnime(id: id, title: title, altTitles: altTitles, data: data);
+  ExtensionAnime withAltTitles(List<String> altTitles) => ExtensionAnime(
+    id: id,
+    title: title,
+    altTitles: altTitles,
+    year: year,
+    season: season,
+    data: data,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
     'altTitles': altTitles,
+    'year': year,
+    'season': season,
     'data': data,
   };
 
   factory ExtensionAnime._fromJson(Object? value) {
     final json = _object(value, 'anime');
+    final season = _optional<String>(json, 'season');
+    if (season != null && !_seasons.contains(season)) {
+      throw _invalid('anime', 'season must be one of $_seasons');
+    }
     return ExtensionAnime(
       id: _id(json),
       title: _required<String>(json, 'title'),
       altTitles: _list<String>(json, 'altTitles'),
+      year: _optional<int>(json, 'year'),
+      season: season,
       data: json['data'],
     );
   }
@@ -137,6 +158,8 @@ class DirectLink {
 }
 
 const _audioCodes = {Language.japanese: 'ja', Language.english: 'en'};
+
+const _seasons = {'winter', 'spring', 'summer', 'fall'};
 
 /// Typed access to one source of a [JsExtension], validating everything the
 /// extension returns.

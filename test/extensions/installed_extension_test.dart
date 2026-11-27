@@ -12,11 +12,6 @@ import 'package:senpwai/downloads/source_resolver/animeheaven.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/js/extension_source.dart';
 import 'package:senpwai/settings/settings.dart';
-import 'package:senpwai/shared/net/download/download.dart';
-import 'package:senpwai/shared/net/download/download_dio.dart';
-import 'package:senpwai/shared/net/download/download_state.dart';
-import 'package:senpwai/shared/net/download/shared.dart';
-import 'package:senpwai/shared/net/user_agents.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/sources/animeheaven.dart' as animeheaven;
 import 'package:senpwai/sources/shared/shared.dart';
@@ -167,39 +162,19 @@ void main() {
         );
       });
 
-      test(
-        'downloads and refreshes a planned episode end to end',
-        timeout: const Timeout(Duration(minutes: 15)),
-        () async {
-          final batch = await ExtensionHost.instance.plan(
-            request: request([1]),
-            animeheavenMatch: match,
-          );
-          final job = batch.jobs.single as PreparedHttpDownloadJob;
+      // Planning probes the resolved file; downloading it is the download
+      // layer's concern.
+      test('refreshes a planned episode to the same file', () async {
+        final batch = await ExtensionHost.instance.plan(
+          request: request([1]),
+          animeheavenMatch: match,
+        );
+        final job = batch.jobs.single as PreparedHttpDownloadJob;
 
-          final refreshed = await ExtensionHost.instance.refreshHttp(job);
-          expect(_fileKey(refreshed), _fileKey(job));
-          expect(refreshed.totalBytes, job.totalBytes);
-
-          final download = Download(
-            dio: createDownloadDio(userAgent: getRandomUserAgent()),
-            params: DownloadParams(
-              url: refreshed.resolvedUrl,
-              targetFile: File(refreshed.targetFilePath),
-              sizeBytes: refreshed.totalBytes,
-              numberOfParts: 8,
-              headers: refreshed.headers,
-            ),
-          );
-          await download.startAndWait();
-
-          expect(download.state.status, DownloadStatus.completed);
-          final file = File(refreshed.targetFilePath);
-          expect(await file.length(), refreshed.totalBytes);
-          final header = await file.openRead(4, 8).expand((b) => b).toList();
-          expect(String.fromCharCodes(header), 'ftyp', reason: 'MP4 signature');
-        },
-      );
+        final refreshed = await ExtensionHost.instance.refreshHttp(job);
+        expect(_fileKey(refreshed), _fileKey(job));
+        expect(refreshed.totalBytes, job.totalBytes);
+      });
     },
   );
 }

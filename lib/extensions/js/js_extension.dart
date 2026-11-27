@@ -89,6 +89,7 @@ class JsExtension {
   Future<Object?> invoke(String sourceId, String op, List<Object?> args) async {
     _ensureStarted();
     final id = _nextCall++;
+    _host.busy();
     final call = _calls[id] = _JsCall();
     final message = jsonEncode({
       'call': id,
@@ -120,10 +121,13 @@ class JsExtension {
     return call.completer.future;
   }
 
-  void dispose() => _stop(
-    const ExtensionHostException('The extension was unloaded.'),
-    StackTrace.current,
-  );
+  void dispose() {
+    _stop(
+      const ExtensionHostException('The extension was unloaded.'),
+      StackTrace.current,
+    );
+    _host.releaseFormSessions();
+  }
 
   void _ensureStarted() {
     if (_engine != null) return;
@@ -335,8 +339,10 @@ class JsExtension {
   }
 
   /// Completes call [id] if it is still running.
-  void _end(int id, {Object? value, Object? error, StackTrace? stackTrace}) =>
-      _calls.remove(id)?.end(value, error, stackTrace);
+  void _end(int id, {Object? value, Object? error, StackTrace? stackTrace}) {
+    _calls.remove(id)?.end(value, error, stackTrace);
+    if (_calls.isEmpty) _host.idle();
+  }
 
   void _stop(Object error, StackTrace stackTrace) {
     _engine?.dispose();

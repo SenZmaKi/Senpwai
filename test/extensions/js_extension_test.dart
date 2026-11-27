@@ -125,6 +125,31 @@ void main() {
     );
   });
 
+  test('parses file names with the app parser', () async {
+    final parsed = await invoke('parseNames', [
+      '[SubsPlease] Sousou no Frieren - 08 (1080p) [ABCD1234].mkv',
+      'Show - 03 [720p].mp4',
+    ]);
+    expect(parsed, [
+      containsPair('episode', 8),
+      containsPair('resolution', 720),
+    ]);
+    expect((parsed as List).first, containsPair('resolution', 1080));
+  });
+
+  test('refuses browser modes for hosts outside browserHosts', () async {
+    await expectLater(
+      invoke('submit', 'https://127.0.0.1/form'),
+      throwsA(
+        isA<ExtensionHostException>().having(
+          (e) => e.message,
+          'message',
+          contains('browserHosts'),
+        ),
+      ),
+    );
+  });
+
   test('maps UserError to DownloadUserError', () async {
     await expectLater(
       invoke('userError'),

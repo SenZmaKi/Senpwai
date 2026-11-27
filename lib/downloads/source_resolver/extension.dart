@@ -57,13 +57,13 @@ class ExtensionSourceResolver {
       }),
     );
 
-    var matches = _score(searchResults, titleCandidates);
+    var matches = _score(searchResults, titleCandidates, anime);
     final top = matches.firstOrNull?.result;
     if (top != null &&
         !_hasExactTitle(top, titleCandidates) &&
         _source.hasDetails) {
       searchResults = await _withDetails(searchResults);
-      matches = _score(searchResults, titleCandidates);
+      matches = _score(searchResults, titleCandidates, anime);
     }
     if (searchError != null &&
         (matches.isEmpty || matches.first.score < Constants.minMatchScore)) {
@@ -75,6 +75,7 @@ class ExtensionSourceResolver {
   List<ExtensionSourceMatch> _score(
     List<_SearchResults> searchResults,
     List<String> titleCandidates,
+    AnilistAnimeBase anime,
   ) {
     final matches = <ExtensionSourceMatch>[];
     final seen = <String>{};
@@ -92,13 +93,34 @@ class ExtensionSourceResolver {
         );
       }
     }
-    sortMatches(
-      matches,
-      titleCandidates,
-      (result) => maxBy(
-        result.titles,
-        (title) => bestTitleScore(titleCandidates, title),
-      )!,
+    final referenceLength = titleCandidates.map((t) => t.length).min;
+    int lengthGap(ExtensionSourceMatch match) =>
+        (maxBy(
+                  match.result.titles,
+                  (title) => bestTitleScore(titleCandidates, title),
+                )!.length -
+                referenceLength)
+            .abs();
+    // Release metadata ranks plausible title matches, but never promotes one
+    // below the title threshold.
+    int eligible(ExtensionSourceMatch match) =>
+        match.score >= Constants.minMatchScore ? 1 : 0;
+    int sameYear(ExtensionSourceMatch match) =>
+        match.result.year == null || anime.seasonYear == null
+        ? 0
+        : (match.result.year == anime.seasonYear ? 1 : -1);
+    int sameSeason(ExtensionSourceMatch match) =>
+        match.result.season == null || anime.season == null
+        ? 0
+        : (match.result.season == anime.season!.name ? 1 : -1);
+    matches.sort(
+      (a, b) => [
+        eligible(b).compareTo(eligible(a)),
+        sameYear(b).compareTo(sameYear(a)),
+        sameSeason(b).compareTo(sameSeason(a)),
+        b.score.compareTo(a.score),
+        lengthGap(a).compareTo(lengthGap(b)),
+      ].firstWhere((order) => order != 0, orElse: () => 0),
     );
     return matches;
   }

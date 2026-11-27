@@ -21,6 +21,10 @@ interface Anime {
   id: string;
   title: string;
   altTitles?: string[];
+  /** Release year; ranks matches whose titles score alike. */
+  year?: number;
+  /** Release season; ranks matches whose titles score alike. */
+  season?: 'winter' | 'spring' | 'summer' | 'fall';
   /** Returned unchanged within a session; never persisted. */
   data?: Json;
 }
@@ -111,6 +115,17 @@ interface HttpOptions {
   cookies?: boolean;
   /** Return non-2xx responses instead of throwing. */
   allowErrorStatus?: boolean;
+  /**
+   * Browser hosts only. 'navigate' loads the URL as a page (GET) and returns
+   * its HTML; 'submitForm' posts `form` as a real form submission (POST).
+   */
+  browserMode?: 'fetch' | 'navigate' | 'submitForm';
+  /**
+   * Required with 'submitForm': a regular expression matched against the
+   * URL the form navigates to. A match is answered as a 302 whose `location`
+   * header is that URL; any other destination rejects the request.
+   */
+  captureNavigation?: string;
 }
 
 interface HttpRequestOptions extends HttpOptions {

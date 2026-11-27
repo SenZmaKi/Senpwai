@@ -18,7 +18,6 @@ import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/shared/parallel.dart';
 import 'package:senpwai/shared/persistence/app_paths.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
-import 'package:senpwai/sources/animepahe.dart' as animepahe;
 
 /// Default [ExtensionWorkerBootstrap]: the built-in Dart sources on a network
 /// stack owned by the worker.
@@ -104,6 +103,7 @@ void applySourceNetworkSettings(
 /// The extension source keys that take over a built-in slot when installed.
 const _extensionSlots = {
   AnimeSource.animeheaven: 'animeheaven/animeheaven',
+  AnimeSource.animepahe: 'animepahe/animepahe',
   AnimeSource.tokyoinsider: 'tokyoinsider/tokyoinsider',
 };
 
@@ -165,7 +165,7 @@ class LocalExtensionHost implements ExtensionHost {
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
     Object? animeheavenMatch,
-    animepahe.AnimeResult? animepaheMatch,
+    Object? animepaheMatch,
     Object? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
   }) => _coordinator.plan(

@@ -237,7 +237,8 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
 ## Step 3: porting sources to JS
 
 AnimeHeaven: commit `0887e78` (app) and `df682b1` (extensions repo).
-TokyoInsider: committed with the routing generalization.
+TokyoInsider: commit `97c6c21` (app) and `3163363` (extensions repo).
+AnimePahe: committed with browser modes, form-session pooling and year/season ranking.
 
 ### Extension repository (local for now)
 
@@ -265,23 +266,53 @@ TokyoInsider: committed with the routing generalization.
     reverse + rot13 + base64 + XOR.
   - Link ids are file names. Quality and audio come from
     `ctx.media.parseFileNames`.
+- AnimePahe:
+  - `animepahe.pw`, `pahe.win` and `kwik.cx` are all browser hosts.
+  - Anime ids are AnimePahe's numeric ids, because sessions rotate. The
+    current session travels in `data`, is memoized per engine, and is found
+    again by searching the title (up to 5 pages) when a saved download is
+    refreshed.
+  - Episode numbers are made relative to the first listed episode, because
+    sequels can continue the previous season's numbering. The extension reads
+    one release page either side of the estimate for the requested range.
+  - Link ids are the option labels with the size estimate stripped. Links
+    are sorted smallest first, so equal qualities prefer the smaller file.
+  - `resolveLink` goes from pahe.win to the Kwik page. It decodes the packed
+    form in JS, then submits it with `browserMode: 'submitForm'` and a
+    `captureNavigation` regex that accepts only a non-Kwik HTTPS file URL.
+    The result is a direct URL plus a Kwik `Referer`.
 
 ### App routing
 
 - `_extensionSlots` in `source_extension_runtime.dart` maps built-in slots to
-  extension source keys (`<extension>/<source>`): `animeheaven/animeheaven`
-  and `tokyoinsider/tokyoinsider`.
+  extension source keys (`<extension>/<source>`): `animeheaven/animeheaven`,
+  `animepahe/animepahe` and `tokyoinsider/tokyoinsider`.
 - `LocalExtensionHost` passes the installed ones as `extensionSources` to
   `DownloadSourceResolver` (which uses `ExtensionSourceResolver`) and to
   `AnimeDownloadCoordinator` (which uses `ExtensionDownloadPlanner`).
   Without the extension, the built-in Dart source still runs.
-- `AnimeheavenSourceMatch` and `TokyoinsiderSourceMatch` are
+- `AnimeheavenSourceMatch`, `AnimepaheSourceMatch` and
+  `TokyoinsiderSourceMatch` are
   `SourceMatch<Object>`. The match's type picks the planner: `ExtensionAnime`
   means the extension, anything else means the Dart source.
 - `HttpRecoveryRecipe.extensionSource` records the source key that planned a
   job. `HttpLinkRefresh.refresh(job, extensions:)` gives those jobs to that
   extension's `ExtensionDownloadPlanner.refresh`. Built-in TokyoInsider jobs
   also set `linkLocator`, so `linkLocator` alone can't tell them apart.
+- **Browser modes:** `browserMode: 'navigate' | 'submitForm'`, plus a
+  `captureNavigation` regex on `ctx.http` (browser hosts only). The regex
+  becomes a `BrowserNavigationPolicy` closure that captures only the pattern
+  string, so it can cross to the UI isolate.
+  - A captured navigation answers 302 with `location`. Its URL skips the
+    `hosts` check, and comes back as a download URL that `allowsDownloadUri`
+    checks.
+  - `JsHostApi` opens a form-session batch per host on first use and closes
+    it 5 s after the extension's last call ends (`busy` and `idle` come from
+    `JsExtension`). This replaces the Dart planner's `kwikBatch`.
+- **Year and season:** `ExtensionAnime` has optional `year` and `season`.
+  `ExtensionSourceResolver` ranks title-eligible matches by same year, then
+  same season, then score, then title length, which ports the AnimePahe
+  matcher's ordering.
 - **New host primitive:** `ctx.media.parseFileNames(names)` runs the app's
   anitomy parser, plus `parseResolution`, in one round trip. It returns
   title, season, episode, resolution and audio.
@@ -300,8 +331,7 @@ TokyoInsider: committed with the routing generalization.
   - It matches the same anime as the Dart source.
   - It plans the same files, sizes and source file names as the Dart source.
   - It refuses English audio when audio fallback is off.
-  - It refreshes a job and downloads the episode completely, checking the MP4
-    signature.
+  - It refreshes a job to the same file.
 - **Mirrors:** the gate page picks a different mirror subdomain on every
   request, so the test compares file keys, not URLs.
 - **Full suite:** `flutter test` passed 260 tests with 28 skipped.
@@ -312,6 +342,18 @@ TokyoInsider: committed with the routing generalization.
   it with the built-in source running in a second worker. The macOS run
   doesn't forward the app's output, so progress and failures go to
   `integration_test.log` in the app's support folder.
+- **Downloads aren't part of these tests.** Planning already probes each
+  resolved URL (size and file name), and the download layer has its own
+  tests, so the e2e tests stop once the direct link resolves and refreshes.
+- **AnimePahe live run:** `integration_test/browser_extension_test.dart
+  --dart-define=SOURCE=animepahe` was run against the live site with real
+  WebViews, using MHA Season 2, which AnimePahe numbers from 14. Results:
+  - Both sources matched id 1719.
+  - The plans were identical for episodes 24–25 (1080p, Japanese, file names
+    and byte-exact sizes), which also exercises Kwik's `submitForm` capture.
+  - Refresh returned the same file.
+  - The built-in AnimePahe planner throws when the last requested episode
+    doesn't exist, so that case keeps its range inside the season.
 - **TokyoInsider live status: unverified.** In the harness, the request
   after verification timed out for the built-in source too. The user reports
   TokyoInsider is currently broken in the app as well, so the port has only
@@ -342,15 +384,14 @@ TokyoInsider: committed with the routing generalization.
   the source directory's origins only. Once the directory stops listing
   sources, extension `browserHosts` must feed that reconcile, or a directory
   update will close their sessions.
-- **Kwik:** AnimePahe's form-session batching has no JS primitive yet.
-  Design one during the AnimePahe port.
 
 ## Next steps
 
 Numbers match the step numbers used above.
 
-3. **Port the sources to JS.** AnimeHeaven and TokyoInsider are done.
-   AnimePahe (needs a Kwik primitive) and Nyaa (torrent candidates) remain.
+3. **Port the sources to JS.** AnimeHeaven, TokyoInsider and AnimePahe are
+   done. Nyaa remains; consider an adapter for Hayase / Seanime torrent
+   extensions instead of a port of our own.
    Then do the final migration commit: delete the Dart sources, planners,
    matchers, per-source tests, `Object` match dispatch and every source name,
    and move the tests to the extensions repo.

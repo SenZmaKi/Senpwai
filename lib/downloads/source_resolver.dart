@@ -63,7 +63,7 @@ class DownloadSourceResolver {
     }
     return switch (source) {
       AnimeSource.animeheaven => await _resolveAnimeheaven(anime),
-      AnimeSource.animepahe => await _animepaheResolver.resolve(anime),
+      AnimeSource.animepahe => await _resolveAnimepahe(anime),
       AnimeSource.tokyoinsider => await _resolveTokyoinsider(anime),
       AnimeSource.nyaa => await _nyaaResolver.resolve(anime),
     };
@@ -74,6 +74,13 @@ class DownloadSourceResolver {
   ) => switch (extensionSources[AnimeSource.animeheaven]) {
     final source? => ExtensionSourceResolver(source).resolve(anime),
     null => _animeheavenResolver.resolve(anime),
+  };
+
+  Future<SourceMatchState<AnimepaheSourceMatch>> _resolveAnimepahe(
+    AnilistAnimeBase anime,
+  ) => switch (extensionSources[AnimeSource.animepahe]) {
+    final source? => ExtensionSourceResolver(source).resolve(anime),
+    null => _animepaheResolver.resolve(anime),
   };
 
   Future<SourceMatchState<TokyoinsiderSourceMatch>> _resolveTokyoinsider(
@@ -99,7 +106,7 @@ class DownloadSourceResolver {
       settings.enabledSources.contains(AnimeSource.animepahe)
           ? traceAsync(
               'anime_sources.animepahe',
-              () => _animepaheResolver.resolve(anime),
+              () => _resolveAnimepahe(anime),
               arguments: {'anilistId': anime.id},
             )
           : Future.value(

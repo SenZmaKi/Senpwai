@@ -76,7 +76,9 @@ operations, and nothing undeclared may be registered.
 
 ### Data shapes
 
-- **Anime** `{ id, title, altTitles?, data? }`
+- **Anime** `{ id, title, altTitles?, year?, season?, data? }`
+  - `year` and `season` (`winter`, `spring`, `summer`, `fall`) rank matches
+    whose titles score alike, such as a remake and its original.
   - `id` must be stable across sessions. Refreshing an expired download
     calls `episodes` and `links` again with only `{ id, title }`, so the id
     must be enough on its own.
@@ -133,6 +135,11 @@ Every operation gets a `ctx` as its last argument.
 | `cache` | `'none'` (default), `'liveSearch'`, `'catalogue'` or `'reference'`. Each maps to a cache TTL the user configures. |
 | `cookies` | `false` skips the app's cookie jar. Requests to `browserHosts` always use the WebView session's cookies. |
 | `allowErrorStatus` | `true` returns non-2xx responses instead of throwing. |
+| `browserMode` | Browser hosts only. `'navigate'` loads the URL as a page (GET) and returns its HTML. `'submitForm'` posts `form` as a real form submission (POST). Defaults to `'fetch'`. |
+| `captureNavigation` | Required with `'submitForm'`. A regular expression for the URL the form navigates to. A match comes back as a 302 whose `location` header is that URL, and the navigation is stopped. Any other destination rejects the request. |
+
+Form submissions run in pooled browser sessions of their own, which close a
+few seconds after the extension's last call ends.
 
 It resolves to `{ status, ok, url, headers, body }`.
 

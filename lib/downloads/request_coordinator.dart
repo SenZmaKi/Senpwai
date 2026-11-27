@@ -64,7 +64,7 @@ class AnimeDownloadCoordinator {
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
     Object? animeheavenMatch,
-    animepahe.AnimeResult? animepaheMatch,
+    Object? animepaheMatch,
     Object? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
   }) async {
@@ -99,7 +99,7 @@ class AnimeDownloadCoordinator {
       ),
       AnimeSource.animepahe => _animepahePlanner.plan(
         request: request,
-        animeMatch: animepaheMatch,
+        animeMatch: match as animepahe.AnimeResult?,
         onProgress: onProgress,
       ),
       AnimeSource.tokyoinsider => _tokyoinsiderPlanner.plan(

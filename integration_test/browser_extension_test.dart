@@ -7,7 +7,6 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:senpwai/anilist/anilist.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/extension_protocol.dart';
 import 'package:senpwai/extensions/isolate_extension_host.dart';
@@ -16,13 +15,10 @@ import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/application_identity.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
-import 'package:senpwai/shared/net/download/download.dart';
-import 'package:senpwai/shared/net/download/download_dio.dart';
-import 'package:senpwai/shared/net/download/download_state.dart';
-import 'package:senpwai/shared/net/download/shared.dart';
 import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
+import 'package:senpwai/sources/shared/matcher/shared.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/ui/components/browser_transport_host.dart';
 import 'package:window_manager/window_manager.dart';
@@ -31,22 +27,43 @@ import 'package:window_manager/window_manager.dart';
 // with real WebViews, beside the built-in source it replaces. The sandboxed
 // app can only read its own container, so install the extension into the
 // app's data directory first:
-//   ../senpwai-extensions/install.sh tokyoinsider
-//   flutter test integration_test/browser_extension_test.dart -d macos
+//   ../senpwai-extensions/install.sh animepahe
+//   flutter test integration_test/browser_extension_test.dart -d macos \
+//     --dart-define=SOURCE=animepahe
 // Cloudflare may ask for verification in the test window; complete it there.
 // Progress and failures go to integration_test.log in the app's support
 // directory, since macOS runs do not forward the app's output.
 
-const _source = AnimeSource.tokyoinsider;
-const _extensionId = 'tokyoinsider';
-const _anilistId = 21856; // My Hero Academia Season 2
+typedef _Case = ({int anilistId, String fileTitle, List<int> episodes});
+
+final _cases = <AnimeSource, _Case>{
+  // My Hero Academia Season 2, whose numbering AnimePahe continues from S1.
+  AnimeSource.tokyoinsider: (
+    anilistId: 21856,
+    fileTitle: 'MHA S2',
+    episodes: [24, 25, 999],
+  ),
+  // The built-in AnimePahe planner fails when the last requested episode
+  // does not exist, so its range stays within the season.
+  AnimeSource.animepahe: (
+    anilistId: 21856,
+    fileTitle: 'MHA S2',
+    episodes: [24, 25],
+  ),
+};
+
+final _source = AnimeSource.values.byName(
+  const String.fromEnvironment('SOURCE', defaultValue: 'animepahe'),
+);
+final _extensionId = _source.name;
+final _Case _case = _cases[_source]!;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    'extension matches, plans, refreshes and downloads like the built-in source',
+    'extension matches, plans and refreshes like the built-in source',
     timeout: const Timeout(Duration(minutes: 30)),
     (tester) async {
       try {
@@ -94,24 +111,30 @@ Future<void> _run(WidgetTester tester) async {
   final extension = ExtensionHost.instance;
 
   final anime = (await AnilistUnauthenticatedClient().getAnimeById(
-    _anilistId,
+    _case.anilistId,
   ))!;
   await _report('anime: ${anime.title.display}');
   Future<Object> match(ExtensionHost host) async {
     final state = await host.resolveSource(
       anime,
       _source,
-      const SourcePreferences(enabledSources: {_source}),
+      SourcePreferences(enabledSources: {_source}),
     );
     expect(state.isMatched, isTrue, reason: state.error);
-    return (state.result! as TokyoinsiderSourceMatch).result;
+    return (state.result! as SourceMatch<Object>).result;
   }
 
   final builtInMatch = await match(builtIn);
   await _report('built-in match: $builtInMatch');
   final extensionMatch = await match(extension) as ExtensionAnime;
   await _report('extension: $extensionMatch, built-in: $builtInMatch');
-  expect('$builtInMatch', contains('/anime/${extensionMatch.id}'));
+  expect(
+    '$builtInMatch',
+    contains(switch (_source) {
+      AnimeSource.animepahe => 'id: ${extensionMatch.id},',
+      _ => '/anime/${extensionMatch.id}',
+    }),
+  );
 
   final downloads = await root.createTemp('downloads-');
   DownloadRequest request(List<int> episodes) => DownloadRequest(
@@ -121,49 +144,37 @@ Future<void> _run(WidgetTester tester) async {
     endEpisode: episodes.last,
     episodeNumbers: episodes,
     downloadFolder: downloads.path,
-    fileTitle: 'MHA S2',
+    fileTitle: _case.fileTitle,
     resolution: Resolution.res1080p,
     language: Language.japanese,
   );
-  final episodes = [24, 25, 999];
-  final planned = await extension.plan(
-    request: request(episodes),
-    tokyoinsiderMatch: extensionMatch,
-  );
-  final expected = await builtIn.plan(
-    request: request(episodes),
-    tokyoinsiderMatch: builtInMatch,
-  );
+  final episodes = _case.episodes;
+  Future<PreparedDownloadBatch> plan(ExtensionHost host, Object match) =>
+      host.plan(
+        request: request(episodes),
+        animepaheMatch: _source == AnimeSource.animepahe ? match : null,
+        tokyoinsiderMatch: _source == AnimeSource.tokyoinsider ? match : null,
+      );
+  final planned = await plan(extension, extensionMatch);
+  final expected = await plan(builtIn, builtInMatch);
+  // Built-in sources record their own labels as source file names, so only
+  // what reaches the user is compared.
   List<String> describe(PreparedDownloadBatch batch) => [
     for (final job in batch.jobs.cast<PreparedHttpDownloadJob>())
       '${job.episodeNumber} ${job.fileName} ${job.totalBytes} '
-          '${job.recovery?.sourceFileName} ${job.recovery?.resolution} '
-          '${job.recovery?.language}',
+          '${job.recovery?.resolution} ${job.recovery?.language}',
   ];
   await _report('extension plan: ${describe(planned)}');
+  await _report('built-in plan: ${describe(expected)}');
   expect(describe(planned), describe(expected));
-  expect(planned.unavailableEpisodeNumbers, [999]);
+  expect(planned.unavailableEpisodeNumbers, expected.unavailableEpisodeNumbers);
   final job = planned.jobs.first as PreparedHttpDownloadJob;
   expect(job.recovery?.extensionSource, '$_extensionId/$_extensionId');
 
   final refreshed = await extension.refreshHttp(job);
   expect(refreshed.recovery?.sourceFileName, job.recovery?.sourceFileName);
   expect(refreshed.totalBytes, job.totalBytes);
-
-  final download = Download(
-    dio: createDownloadDio(userAgent: NetConfig.getInstance().userAgent),
-    params: DownloadParams(
-      url: refreshed.resolvedUrl,
-      targetFile: File(refreshed.targetFilePath),
-      sizeBytes: refreshed.totalBytes,
-      numberOfParts: 8,
-      headers: refreshed.headers,
-    ),
-  );
-  await download.startAndWait();
-  expect(download.state.status, DownloadStatus.completed);
-  expect(await File(refreshed.targetFilePath).length(), refreshed.totalBytes);
-  await _report('downloaded ${refreshed.fileName}');
+  await _report('refreshed ${refreshed.fileName}');
   // Kept on failure for its logs.
   await root.delete(recursive: true);
 }
