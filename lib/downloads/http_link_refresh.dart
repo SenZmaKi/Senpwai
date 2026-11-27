@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:senpwai/shared/net/request_cancellation_scope.dart';
 import 'package:collection/collection.dart';
 import 'package:senpwai/downloads/models.dart';
+import 'package:senpwai/downloads/planners/extension.dart';
 import 'package:senpwai/shared/net/download/download.dart';
 import 'package:senpwai/shared/parallel.dart';
 import 'package:senpwai/sources/animeheaven.dart' as heaven;
@@ -15,9 +16,12 @@ import 'package:senpwai/sources/tokyoinsider.dart' as tokyo;
 class HttpLinkRefresh {
   static final _lane = AsyncLimiter(1);
 
+  /// [animeheavenExtension] refreshes jobs the AnimeHeaven extension
+  /// planned; jobs without a link locator came from the built-in source.
   static Future<PreparedHttpDownloadJob> refresh(
-    PreparedHttpDownloadJob job,
-  ) async {
+    PreparedHttpDownloadJob job, {
+    ExtensionDownloadPlanner? animeheavenExtension,
+  }) async {
     final cancel = CancelToken();
     // Nest under the caller's scope so cancelling the call stops the refresh.
     currentRequestCancelToken()?.whenCancel.then((_) {
@@ -29,7 +33,10 @@ class HttpLinkRefresh {
     );
     try {
       return await _lane.run(
-        () => runWithRequestCancelToken(cancel, () => _refresh(job)),
+        () => runWithRequestCancelToken(
+          cancel,
+          () => _refresh(job, animeheavenExtension),
+        ),
       );
     } finally {
       timeout.cancel();
@@ -38,6 +45,7 @@ class HttpLinkRefresh {
 
   static Future<PreparedHttpDownloadJob> _refresh(
     PreparedHttpDownloadJob job,
+    ExtensionDownloadPlanner? animeheavenExtension,
   ) async {
     throwIfRequestScopeCancelled();
     final recipe = job.recovery;
@@ -47,6 +55,18 @@ class HttpLinkRefresh {
         description:
             'This download has no saved source selection. Choose it again from the anime page.',
       );
+    }
+    if (job.source == AnimeSource.animeheaven && recipe.linkLocator != null) {
+      if (animeheavenExtension == null) {
+        throw const DownloadUserError(
+          title: 'AnimeHeaven extension missing',
+          description:
+              'This download was planned by the AnimeHeaven extension, which '
+              'is no longer installed. Reinstall it or choose the episode '
+              'again from the anime page.',
+        );
+      }
+      return animeheavenExtension.refresh(job);
     }
     late String url;
     final headers = <String, dynamic>{};

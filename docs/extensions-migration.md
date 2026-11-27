@@ -118,7 +118,9 @@ Download isolate (desktop) / Android foreground-service engine:
 - **Manual:** the user ran an AnimePahe download end to end on macOS, and it
   works, including JJK after the HTTPS fix.
 
-## Done: step 2, JS runtime and extension API (uncommitted)
+## Done: step 2, JS runtime and extension API
+
+Commit `e623c90` on `master`.
 
 The API reference for extension authors is `docs/extension-api.md`, with
 TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
@@ -232,6 +234,58 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
   extension under `tsc --strict --checkJs`, and rejects wrong id, resolution
   and audio types.
 
+## Done: step 3, AnimeHeaven ported to JS (uncommitted)
+
+### Extension repository (local for now)
+
+- `../senpwai-extensions/` is a separate git repo with no remote yet. It holds
+  `animeheaven/` (`manifest.json` and `index.js`), a copy of
+  `extension-api.d.ts`, and `install.sh`.
+- `install.sh` copies extensions into the sandboxed macOS app's data folder:
+  `~/Library/Containers/com.senpwai.app/.../SenpwaiData/extensions/`. The
+  `SENPWAI_DATA` variable overrides the target. Restart the app after
+  installing.
+- The extension's ids are anime `anime.php?<id>` queries and episode gate
+  keys. It has one link per episode (`id: 'sub'`, `audio: 'ja'`, quality left
+  undeclared), and it retries the gate request up to 3 times on a
+  `HostError`.
+
+### App routing
+
+- `LocalExtensionHost` looks up the `animeheaven`/`animeheaven` extension
+  source, and the AnimeHeaven slot uses it when it's installed:
+  - Resolving goes through `AnimeheavenDownloadSourceResolver(extension:)`,
+    which delegates to `ExtensionSourceResolver`.
+  - Planning goes through `AnimeDownloadCoordinator(animeheavenExtension:)`.
+- Without the extension, the built-in Dart source still runs.
+- `AnimeheavenSourceMatch` is now `SourceMatch<Object>`. The match's type
+  picks the planner: `ExtensionAnime` means the extension,
+  `animeheaven.AnimeResult` means the Dart source.
+- `HttpLinkRefresh.refresh(job, animeheavenExtension:)` sends AnimeHeaven jobs
+  that have a `linkLocator` to `ExtensionDownloadPlanner.refresh`. Jobs
+  without one were planned by the Dart source and use the old path.
+- **Behaviour change:** with the extension installed, the AnimeHeaven
+  request-concurrency setting only caps per-host requests. Episode
+  concurrency comes from the manifest's `maxConcurrentEpisodes`.
+
+### Verification
+
+- **Static:** `flutter analyze` is clean, and the extension type-checks under
+  `tsc --strict --checkJs`.
+- **End-to-end test:** `test/extensions/installed_extension_test.dart` is
+  tagged `network` and needs `SENPWAI_EXTENSIONS`. It runs the extension
+  through the production `IsolateExtensionHost` worker against the live site.
+  4/4 passed:
+  - It matches the same anime as the Dart source.
+  - It plans the same files, sizes and source file names as the Dart source.
+  - It refuses English audio when audio fallback is off.
+  - It refreshes a job and downloads the episode completely, checking the MP4
+    signature.
+- **Mirrors:** the gate page picks a different mirror subdomain on every
+  request, so the test compares file keys, not URLs.
+- **Full suite:** `flutter test` passed 260 tests with 28 skipped.
+- **Not yet verified:** a download from inside the running app.
+
 ## Known gaps
 
 - **Tracking on Android:** the tracker (`TrackingScheduler`, a
@@ -260,11 +314,9 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
 
 Numbers match the step numbers used above.
 
-3. **Port one source to JS.** Start with AnimeHeaven, the simplest, and run it
-   beside the Dart sources to compare.
-   - Route `AnimeSource.animeheaven` to `ExtensionSourceResolver` and
-     `ExtensionDownloadPlanner` when the extension is installed.
-   - Have `HttpLinkRefresh` delegate to `ExtensionDownloadPlanner.refresh`.
+3. **Port one source to JS.** Done for AnimeHeaven (see above). Once it has
+   been confirmed in the app, delete the Dart AnimeHeaven source, planner,
+   matcher and tests, along with the `Object` match dispatch.
 4. **Extension repository and trust.**
    - Repo index JSON listing id, version, apiVersion, sha256 and signature.
    - Reuse `lib/shared/signed_envelope.dart` for signatures; trust each

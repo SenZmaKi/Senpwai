@@ -10,7 +10,6 @@ import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
-import 'package:senpwai/sources/animeheaven.dart' as animeheaven;
 import 'package:senpwai/sources/animepahe.dart' as animepahe;
 import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
@@ -97,7 +96,7 @@ final class ResolveAllCall extends ExtensionCall<ResolvedSourceMatches> {
 
 final class PlanCall extends ExtensionCall<PreparedDownloadBatch> {
   final DownloadRequest request;
-  final animeheaven.AnimeResult? animeheavenMatch;
+  final Object? animeheavenMatch;
   final animepahe.AnimeResult? animepaheMatch;
   final tokyoinsider.AnimeResult? tokyoinsiderMatch;
 

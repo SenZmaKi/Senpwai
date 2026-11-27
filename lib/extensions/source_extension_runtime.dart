@@ -4,12 +4,15 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/http_link_refresh.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/planners/extension.dart';
 import 'package:senpwai/downloads/request_coordinator.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/downloads/source_resolver/animeheaven.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/extension_protocol.dart';
 import 'package:senpwai/extensions/extension_worker.dart';
 import 'package:senpwai/extensions/js/extension_registry.dart';
+import 'package:senpwai/extensions/js/extension_source.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/net.dart';
@@ -17,7 +20,6 @@ import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/shared/parallel.dart';
 import 'package:senpwai/shared/persistence/app_paths.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
-import 'package:senpwai/sources/animeheaven.dart' as animeheaven;
 import 'package:senpwai/sources/animepahe.dart' as animepahe;
 import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
@@ -102,39 +104,58 @@ void applySourceNetworkSettings(
   );
 }
 
-/// Runs the built-in sources in the current isolate.
+/// Runs the built-in sources in the current isolate. An installed extension
+/// replaces the built-in source whose enum slot it borrows.
 class LocalExtensionHost implements ExtensionHost {
   final AnimeDownloadCoordinator _coordinator;
 
-  /// Installed JS extensions. Not reachable through [ExtensionHost] until
-  /// sources stop being an enum.
+  /// Installed JS extensions. Only the ones mapped to an [AnimeSource] slot
+  /// are reachable until sources stop being an enum.
   final JsExtensionRegistry extensions;
 
-  LocalExtensionHost({
+  final ExtensionSourceClient? _animeheaven;
+
+  LocalExtensionHost._(this.extensions, this._animeheaven, this._coordinator);
+
+  factory LocalExtensionHost({
     AnimeDownloadCoordinator? coordinator,
     JsExtensionRegistry? extensions,
-  }) : _coordinator = coordinator ?? AnimeDownloadCoordinator(),
-       extensions = extensions ?? JsExtensionRegistry(const []);
+  }) {
+    final registry = extensions ?? JsExtensionRegistry(const []);
+    final animeheaven = registry.source('animeheaven', 'animeheaven');
+    return LocalExtensionHost._(
+      registry,
+      animeheaven,
+      coordinator ??
+          AnimeDownloadCoordinator(animeheavenExtension: animeheaven),
+    );
+  }
+
+  DownloadSourceResolver _resolver(SourcePreferences preferences) =>
+      DownloadSourceResolver(
+        settings: preferences,
+        animeheavenResolver: AnimeheavenDownloadSourceResolver(
+          extension: _animeheaven,
+        ),
+      );
 
   @override
   Future<SourceMatchState<Object>> resolveSource(
     AnilistAnimeBase anime,
     AnimeSource source,
     SourcePreferences preferences,
-  ) => DownloadSourceResolver(
-    settings: preferences,
-  ).resolveSource(anime, source);
+  ) => _resolver(preferences).resolveSource(anime, source);
 
   @override
   Future<ResolvedSourceMatches> resolveAll(
     AnilistAnimeBase anime,
     SourcePreferences preferences,
-  ) => DownloadSourceResolver(settings: preferences).resolveAll(anime);
+  ) => _resolver(preferences).resolveAll(anime);
 
   @override
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
-    animeheaven.AnimeResult? animeheavenMatch,
+    Object? animeheavenMatch,
     animepahe.AnimeResult? animepaheMatch,
     tokyoinsider.AnimeResult? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
@@ -172,7 +193,15 @@ class LocalExtensionHost implements ExtensionHost {
 
   @override
   Future<PreparedHttpDownloadJob> refreshHttp(PreparedHttpDownloadJob job) =>
-      HttpLinkRefresh.refresh(job);
+      HttpLinkRefresh.refresh(
+        job,
+        animeheavenExtension: _animeheaven == null
+            ? null
+            : ExtensionDownloadPlanner(
+                _animeheaven,
+                jobSource: AnimeSource.animeheaven,
+              ),
+      );
 
   @override
   Future<void> clearHttpCache() async =>

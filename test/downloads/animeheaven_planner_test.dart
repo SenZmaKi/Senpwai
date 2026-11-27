@@ -32,7 +32,7 @@ void main() {
     ))!;
     final match = await AnimeheavenDownloadSourceResolver().resolve(frieren);
     expect(match.isMatched, isTrue, reason: match.error);
-    frierenMatch = match.result!.result;
+    frierenMatch = match.result!.result as animeheaven.AnimeResult;
     downloadDirectory = await Directory.systemTemp.createTemp(
       'senpwai-animeheaven-',
     );

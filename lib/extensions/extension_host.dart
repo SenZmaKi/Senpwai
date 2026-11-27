@@ -3,7 +3,6 @@ import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/nyaa_recovery.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/settings/settings.dart';
-import 'package:senpwai/sources/animeheaven.dart' as animeheaven;
 import 'package:senpwai/sources/animepahe.dart' as animepahe;
 import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
@@ -31,7 +30,7 @@ abstract interface class ExtensionHost {
 
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
-    animeheaven.AnimeResult? animeheavenMatch,
+    Object? animeheavenMatch,
     animepahe.AnimeResult? animepaheMatch,
     tokyoinsider.AnimeResult? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
