@@ -832,6 +832,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.0"
+  native_toolchain_c:
+    dependency: transitive
+    description:
+      name: native_toolchain_c
+      sha256: "9d233b6f2d9c52e1a2b5fbe70451d2c10ac674d3bb419d0ec8de14989d437c26"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.19.4"
   node_preamble:
     dependency: transitive
     description:
@@ -1080,6 +1088,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
+  quickjs:
+    dependency: "direct main"
+    description:
+      path: "packages/quickjs"
+      relative: true
+    source: path
+    version: "0.1.0"
   record_use:
     dependency: transitive
     description:

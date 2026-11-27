@@ -1,0 +1,2 @@
+quickjs-ng v0.18.0, from the release asset quickjs-amalgam.zip.
+To update: replace quickjs-amalgam.c and quickjs.h from a newer release.

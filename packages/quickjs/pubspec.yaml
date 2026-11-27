@@ -1,0 +1,17 @@
+name: quickjs
+description: Embedded quickjs-ng engine driven through a JSON message-passing shim.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  code_assets: ^2.0.0
+  ffi: ^2.1.4
+  hooks: ^2.2.0
+  native_toolchain_c: ^0.19.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

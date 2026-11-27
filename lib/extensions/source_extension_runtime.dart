@@ -9,6 +9,7 @@ import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/extension_protocol.dart';
 import 'package:senpwai/extensions/extension_worker.dart';
+import 'package:senpwai/extensions/js/extension_registry.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/net.dart';
@@ -43,22 +44,30 @@ Future<ExtensionWorkerRuntime> bootstrapSourceExtensionWorker(
   GlobalDio.connectivityInterceptor?.setOfflineNetworkErrorCallback(
     context.reportOffline,
   );
-  return _SourceExtensionRuntime(LocalExtensionHost());
+  final extensions = await JsExtensionRegistry.load(paths.extensionsDirectory);
+  return _SourceExtensionRuntime(
+    LocalExtensionHost(extensions: extensions),
+    extensions,
+  );
 }
 
 class _SourceExtensionRuntime implements ExtensionWorkerRuntime {
   @override
   final ExtensionHost host;
+  final JsExtensionRegistry _extensions;
 
-  _SourceExtensionRuntime(this.host);
+  _SourceExtensionRuntime(this.host, this._extensions);
 
   @override
   void applySettings(ExtensionWorkerSettings settings) =>
-      applySourceNetworkSettings(settings);
+      applySourceNetworkSettings(settings, extensions: _extensions);
 }
 
 /// Points this isolate's sources and network stack at [settings].
-void applySourceNetworkSettings(ExtensionWorkerSettings settings) {
+void applySourceNetworkSettings(
+  ExtensionWorkerSettings settings, {
+  JsExtensionRegistry? extensions,
+}) {
   final directory = settings.sourceDirectory;
   final preferences = settings.sources;
   SourceDirectory.adopt(directory);
@@ -75,13 +84,17 @@ void applySourceNetworkSettings(ExtensionWorkerSettings settings) {
     tokyoInsider: tokyoInsider,
   );
   GlobalDio.updateHostConcurrencyLimits({
+    ...?extensions?.hostConcurrency,
     for (final host in directory.animeHeaven.allowedHosts) host: animeHeaven,
     for (final host in directory.nyaa.allowedHosts) host: nyaa,
     for (final host in directory.animePahe.allowedHosts) host: animePahe,
     for (final host in directory.kwik.allowedHosts) host: kwik,
     for (final host in directory.tokyoInsider.allowedHosts) host: tokyoInsider,
   });
-  GlobalDio.updateBrowserOrigins(directory.browserOrigins);
+  GlobalDio.updateBrowserOrigins({
+    ...?extensions?.browserOrigins,
+    ...directory.browserOrigins,
+  });
   NetConfig.getInstance().updateCacheTtls(
     liveSearch: settings.liveSearchCacheTtl,
     catalogue: settings.catalogueCacheTtl,
@@ -93,8 +106,15 @@ void applySourceNetworkSettings(ExtensionWorkerSettings settings) {
 class LocalExtensionHost implements ExtensionHost {
   final AnimeDownloadCoordinator _coordinator;
 
-  LocalExtensionHost({AnimeDownloadCoordinator? coordinator})
-    : _coordinator = coordinator ?? AnimeDownloadCoordinator();
+  /// Installed JS extensions. Not reachable through [ExtensionHost] until
+  /// sources stop being an enum.
+  final JsExtensionRegistry extensions;
+
+  LocalExtensionHost({
+    AnimeDownloadCoordinator? coordinator,
+    JsExtensionRegistry? extensions,
+  }) : _coordinator = coordinator ?? AnimeDownloadCoordinator(),
+       extensions = extensions ?? JsExtensionRegistry(const []);
 
   @override
   Future<SourceMatchState<Object>> resolveSource(
