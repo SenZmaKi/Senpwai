@@ -3,11 +3,12 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/source_resolver/shared.dart';
 import 'package:senpwai/sources/shared/matcher/shared.dart';
 import 'package:senpwai/sources/shared/matcher/tokyoinsider.dart';
-import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
 final _log = Logger('senpwai.downloads.source_resolver.tokyoinsider');
 
-typedef TokyoinsiderSourceMatch = SourceMatch<tokyoinsider.AnimeResult>;
+/// An `ExtensionAnime` when an extension replaces the built-in source,
+/// otherwise its `AnimeResult`. Planning dispatches on the type.
+typedef TokyoinsiderSourceMatch = SourceMatch<Object>;
 
 class TokyoinsiderDownloadSourceResolver {
   final TokyoinsiderMatcher _matcher;

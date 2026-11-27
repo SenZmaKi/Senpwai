@@ -61,13 +61,9 @@ class JsExtensionRegistry {
         ExtensionSourceClient(extension, source),
   ];
 
-  ExtensionSourceClient? source(String extensionId, String sourceId) => sources
-      .where(
-        (client) =>
-            client.extension.manifest.id == extensionId &&
-            client.source.id == sourceId,
-      )
-      .firstOrNull;
+  /// Looks a source up by its [ExtensionSourceClient.key].
+  ExtensionSourceClient? source(String key) =>
+      sources.where((client) => client.key == key).firstOrNull;
 
   /// Per-host request limits every extension declares.
   Map<String, int> get hostConcurrency => {

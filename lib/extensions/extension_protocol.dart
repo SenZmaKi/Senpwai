@@ -11,7 +11,6 @@ import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
 import 'package:senpwai/sources/animepahe.dart' as animepahe;
-import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
 // The worker is spawned in the UI isolate's group, so messages carry these
 // objects directly instead of encoding them.
@@ -98,7 +97,7 @@ final class PlanCall extends ExtensionCall<PreparedDownloadBatch> {
   final DownloadRequest request;
   final Object? animeheavenMatch;
   final animepahe.AnimeResult? animepaheMatch;
-  final tokyoinsider.AnimeResult? tokyoinsiderMatch;
+  final Object? tokyoinsiderMatch;
 
   const PlanCall({
     required this.request,

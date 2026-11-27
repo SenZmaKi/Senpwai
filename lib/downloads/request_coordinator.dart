@@ -11,8 +11,8 @@ import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 class AnimeDownloadCoordinator {
   final AnimeHeavenDownloadPlanner _animeheavenPlanner;
 
-  /// Plans AnimeHeaven matches resolved by its installed extension.
-  final ExtensionDownloadPlanner? _animeheavenExtensionPlanner;
+  /// Plan matches resolved by the extension sources replacing built-in slots.
+  final Map<AnimeSource, ExtensionDownloadPlanner> _extensionPlanners;
   final AnimePaheDownloadPlanner _animepahePlanner;
   final TokyoInsiderDownloadPlanner _tokyoinsiderPlanner;
   final NyaaDownloadPlanner _nyaaPlanner;
@@ -23,14 +23,16 @@ class AnimeDownloadCoordinator {
     TokyoInsiderDownloadPlanner? tokyoinsiderPlanner,
     NyaaDownloadPlanner? nyaaPlanner,
     DownloadTargetPlanner? targetPlanner,
-    ExtensionSourceClient? animeheavenExtension,
-  }) : _animeheavenExtensionPlanner = animeheavenExtension == null
-           ? null
-           : ExtensionDownloadPlanner(
-               animeheavenExtension,
-               jobSource: AnimeSource.animeheaven,
-               targetPlanner: targetPlanner,
-             ),
+    Map<AnimeSource, ExtensionSourceClient> extensionSources = const {},
+  }) : _extensionPlanners = {
+         for (final MapEntry(key: slot, value: source)
+             in extensionSources.entries)
+           slot: ExtensionDownloadPlanner(
+             source,
+             jobSource: slot,
+             targetPlanner: targetPlanner,
+           ),
+       },
        _animeheavenPlanner =
            animeheavenPlanner ??
            AnimeHeavenDownloadPlanner(targetPlanner: targetPlanner),
@@ -63,14 +65,37 @@ class AnimeDownloadCoordinator {
     required DownloadRequest request,
     Object? animeheavenMatch,
     animepahe.AnimeResult? animepaheMatch,
-    tokyoinsider.AnimeResult? tokyoinsiderMatch,
+    Object? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
   }) async {
+    final match = switch (request.source) {
+      AnimeSource.animeheaven => animeheavenMatch,
+      AnimeSource.animepahe => animepaheMatch,
+      AnimeSource.tokyoinsider => tokyoinsiderMatch,
+      AnimeSource.nyaa => null,
+    };
+    // The match's type says which implementation resolved it.
+    if (_extensionPlanners[request.source] case final planner?
+        when match is ExtensionAnime?) {
+      return planner.plan(
+        request: request,
+        anime: match,
+        onProgress: onProgress,
+      );
+    }
+    if (match is ExtensionAnime) {
+      throw DownloadUserError(
+        title: '${request.source.label} unavailable',
+        description:
+            'The extension that found this anime is no longer installed. '
+            'Reopen the anime page.',
+      );
+    }
     return switch (request.source) {
-      AnimeSource.animeheaven => _planAnimeheaven(
-        request,
-        animeheavenMatch,
-        onProgress,
+      AnimeSource.animeheaven => _animeheavenPlanner.plan(
+        request: request,
+        animeMatch: match as animeheaven.AnimeResult?,
+        onProgress: onProgress,
       ),
       AnimeSource.animepahe => _animepahePlanner.plan(
         request: request,
@@ -79,41 +104,12 @@ class AnimeDownloadCoordinator {
       ),
       AnimeSource.tokyoinsider => _tokyoinsiderPlanner.plan(
         request: request,
-        animeMatch: tokyoinsiderMatch,
+        animeMatch: match as tokyoinsider.AnimeResult?,
         onProgress: onProgress,
       ),
       AnimeSource.nyaa => _nyaaPlanner.plan(request, onProgress: onProgress),
     };
   }
-
-  /// The match's type says which implementation resolved it.
-  Future<PreparedDownloadBatch> _planAnimeheaven(
-    DownloadRequest request,
-    Object? match,
-    DownloadPlanningProgressCallback? onProgress,
-  ) => switch ((match, _animeheavenExtensionPlanner)) {
-    (animeheaven.AnimeResult match, _) => _animeheavenPlanner.plan(
-      request: request,
-      animeMatch: match,
-      onProgress: onProgress,
-    ),
-    (ExtensionAnime? match, final planner?) => planner.plan(
-      request: request,
-      anime: match,
-      onProgress: onProgress,
-    ),
-    (null, null) => _animeheavenPlanner.plan(
-      request: request,
-      animeMatch: null,
-      onProgress: onProgress,
-    ),
-    _ => throw const DownloadUserError(
-      title: 'AnimeHeaven unavailable',
-      description:
-          'The AnimeHeaven extension that found this anime is no longer '
-          'installed. Reopen the anime page.',
-    ),
-  };
 
   Future<List<NyaaManualSearchCandidate>> searchNyaaManualCandidates({
     required DownloadRequest request,

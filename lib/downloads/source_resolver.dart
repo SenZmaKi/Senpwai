@@ -7,9 +7,11 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver/animeheaven.dart';
 import 'package:senpwai/downloads/source_resolver/animepahe.dart';
+import 'package:senpwai/downloads/source_resolver/extension.dart';
 import 'package:senpwai/downloads/source_resolver/nyaa.dart';
 import 'package:senpwai/downloads/source_resolver/shared.dart';
 import 'package:senpwai/downloads/source_resolver/tokyoinsider.dart';
+import 'package:senpwai/extensions/js/extension_source.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/performance_trace.dart';
 
@@ -34,8 +36,12 @@ class DownloadSourceResolver {
   final TokyoinsiderDownloadSourceResolver _tokyoinsiderResolver;
   final NyaaDownloadSourceResolver _nyaaResolver;
 
+  /// Built-in slots an installed extension source replaces.
+  final Map<AnimeSource, ExtensionSourceClient> extensionSources;
+
   DownloadSourceResolver({
     this.settings = const SourcePreferences(),
+    this.extensionSources = const {},
     AnimeheavenDownloadSourceResolver? animeheavenResolver,
     AnimepaheDownloadSourceResolver? animepaheResolver,
     TokyoinsiderDownloadSourceResolver? tokyoinsiderResolver,
@@ -56,19 +62,33 @@ class DownloadSourceResolver {
       return const SourceMatchState.failed('Source disabled');
     }
     return switch (source) {
-      AnimeSource.animeheaven => await _animeheavenResolver.resolve(anime),
+      AnimeSource.animeheaven => await _resolveAnimeheaven(anime),
       AnimeSource.animepahe => await _animepaheResolver.resolve(anime),
-      AnimeSource.tokyoinsider => await _tokyoinsiderResolver.resolve(anime),
+      AnimeSource.tokyoinsider => await _resolveTokyoinsider(anime),
       AnimeSource.nyaa => await _nyaaResolver.resolve(anime),
     };
   }
+
+  Future<SourceMatchState<AnimeheavenSourceMatch>> _resolveAnimeheaven(
+    AnilistAnimeBase anime,
+  ) => switch (extensionSources[AnimeSource.animeheaven]) {
+    final source? => ExtensionSourceResolver(source).resolve(anime),
+    null => _animeheavenResolver.resolve(anime),
+  };
+
+  Future<SourceMatchState<TokyoinsiderSourceMatch>> _resolveTokyoinsider(
+    AnilistAnimeBase anime,
+  ) => switch (extensionSources[AnimeSource.tokyoinsider]) {
+    final source? => ExtensionSourceResolver(source).resolve(anime),
+    null => _tokyoinsiderResolver.resolve(anime),
+  };
 
   Future<ResolvedSourceMatches> resolveAll(AnilistAnimeBase anime) async {
     final results = await Future.wait<dynamic>([
       settings.enabledSources.contains(AnimeSource.animeheaven)
           ? traceAsync(
               'anime_sources.animeheaven',
-              () => _animeheavenResolver.resolve(anime),
+              () => _resolveAnimeheaven(anime),
               arguments: {'anilistId': anime.id},
             )
           : Future.value(
@@ -90,7 +110,7 @@ class DownloadSourceResolver {
       settings.enabledSources.contains(AnimeSource.tokyoinsider)
           ? traceAsync(
               'anime_sources.tokyoinsider',
-              () => _tokyoinsiderResolver.resolve(anime),
+              () => _resolveTokyoinsider(anime),
               arguments: {'anilistId': anime.id},
             )
           : Future.value(

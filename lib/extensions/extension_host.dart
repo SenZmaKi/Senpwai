@@ -4,7 +4,6 @@ import 'package:senpwai/downloads/nyaa_recovery.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/sources/animepahe.dart' as animepahe;
-import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
 /// Every operation that talks to a source site. The app only reaches sources
 /// through this boundary so they can run outside the UI isolate.
@@ -32,7 +31,7 @@ abstract interface class ExtensionHost {
     required DownloadRequest request,
     Object? animeheavenMatch,
     animepahe.AnimeResult? animepaheMatch,
-    tokyoinsider.AnimeResult? tokyoinsiderMatch,
+    Object? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
   });
 

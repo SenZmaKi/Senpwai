@@ -190,6 +190,19 @@ interface Crypto {
   aesDecrypt(options: AesDecryptOptions): Promise<string>;
 }
 
+interface ParsedFileName {
+  title: string | null;
+  season: number | null;
+  episode: number | null;
+  resolution: Resolution | null;
+  audio: Audio | null;
+}
+
+interface Media {
+  /** Parses release file names the way the app does, in one round trip. */
+  parseFileNames(names: string[]): Promise<ParsedFileName[]>;
+}
+
 type LogFunction = (message: string, metadata?: Record<string, Json>) => void;
 
 interface Context {
@@ -198,6 +211,7 @@ interface Context {
   readonly http: Http;
   readonly html: Html;
   readonly crypto: Crypto;
+  readonly media: Media;
   /** Cancelled with the call. */
   sleep(milliseconds: number): Promise<void>;
   /** True once the user cancelled; later ctx calls reject. */

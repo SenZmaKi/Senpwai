@@ -4,10 +4,8 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/http_link_refresh.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/nyaa_recovery.dart';
-import 'package:senpwai/downloads/planners/extension.dart';
 import 'package:senpwai/downloads/request_coordinator.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
-import 'package:senpwai/downloads/source_resolver/animeheaven.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/extension_protocol.dart';
 import 'package:senpwai/extensions/extension_worker.dart';
@@ -21,7 +19,6 @@ import 'package:senpwai/shared/parallel.dart';
 import 'package:senpwai/shared/persistence/app_paths.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
 import 'package:senpwai/sources/animepahe.dart' as animepahe;
-import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
 /// Default [ExtensionWorkerBootstrap]: the built-in Dart sources on a network
 /// stack owned by the worker.
@@ -104,6 +101,12 @@ void applySourceNetworkSettings(
   );
 }
 
+/// The extension source keys that take over a built-in slot when installed.
+const _extensionSlots = {
+  AnimeSource.animeheaven: 'animeheaven/animeheaven',
+  AnimeSource.tokyoinsider: 'tokyoinsider/tokyoinsider',
+};
+
 /// Runs the built-in sources in the current isolate. An installed extension
 /// replaces the built-in source whose enum slot it borrows.
 class LocalExtensionHost implements ExtensionHost {
@@ -113,30 +116,36 @@ class LocalExtensionHost implements ExtensionHost {
   /// are reachable until sources stop being an enum.
   final JsExtensionRegistry extensions;
 
-  final ExtensionSourceClient? _animeheaven;
+  /// Built-in slots an installed extension source replaces.
+  final Map<AnimeSource, ExtensionSourceClient> _extensionSources;
 
-  LocalExtensionHost._(this.extensions, this._animeheaven, this._coordinator);
+  LocalExtensionHost._(
+    this.extensions,
+    this._extensionSources,
+    this._coordinator,
+  );
 
   factory LocalExtensionHost({
     AnimeDownloadCoordinator? coordinator,
     JsExtensionRegistry? extensions,
   }) {
     final registry = extensions ?? JsExtensionRegistry(const []);
-    final animeheaven = registry.source('animeheaven', 'animeheaven');
+    final extensionSources = {
+      for (final MapEntry(key: slot, value: key) in _extensionSlots.entries)
+        if (registry.source(key) case final source?) slot: source,
+    };
     return LocalExtensionHost._(
       registry,
-      animeheaven,
+      extensionSources,
       coordinator ??
-          AnimeDownloadCoordinator(animeheavenExtension: animeheaven),
+          AnimeDownloadCoordinator(extensionSources: extensionSources),
     );
   }
 
   DownloadSourceResolver _resolver(SourcePreferences preferences) =>
       DownloadSourceResolver(
         settings: preferences,
-        animeheavenResolver: AnimeheavenDownloadSourceResolver(
-          extension: _animeheaven,
-        ),
+        extensionSources: _extensionSources,
       );
 
   @override
@@ -157,7 +166,7 @@ class LocalExtensionHost implements ExtensionHost {
     required DownloadRequest request,
     Object? animeheavenMatch,
     animepahe.AnimeResult? animepaheMatch,
-    tokyoinsider.AnimeResult? tokyoinsiderMatch,
+    Object? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
   }) => _coordinator.plan(
     request: request,
@@ -193,15 +202,7 @@ class LocalExtensionHost implements ExtensionHost {
 
   @override
   Future<PreparedHttpDownloadJob> refreshHttp(PreparedHttpDownloadJob job) =>
-      HttpLinkRefresh.refresh(
-        job,
-        animeheavenExtension: _animeheaven == null
-            ? null
-            : ExtensionDownloadPlanner(
-                _animeheaven,
-                jobSource: AnimeSource.animeheaven,
-              ),
-      );
+      HttpLinkRefresh.refresh(job, extensions: extensions);
 
   @override
   Future<void> clearHttpCache() async =>

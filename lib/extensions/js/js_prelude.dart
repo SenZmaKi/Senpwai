@@ -141,6 +141,11 @@ const jsPrelude = r'''
         // the plaintext decoded as UTF-8.
         aesDecrypt: (options) => request(call, 'crypto.aesDecrypt', options),
       }),
+      media: Object.freeze({
+        // Returns { title, season, episode, resolution, audio } per name,
+        // with null for whatever a name does not reveal.
+        parseFileNames: (names) => request(call, 'media.parseFileNames', { names }),
+      }),
       sleep: (milliseconds) => request(call, 'sleep', { milliseconds }),
       get cancelled() {
         return cancelled.has(call);

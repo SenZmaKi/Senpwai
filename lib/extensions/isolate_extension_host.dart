@@ -17,7 +17,6 @@ import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/net/request_cancellation_scope.dart';
 import 'package:senpwai/sources/animepahe.dart' as animepahe;
-import 'package:senpwai/sources/tokyoinsider.dart' as tokyoinsider;
 
 final _log = Logger('senpwai.extensions.isolate_host');
 
@@ -61,7 +60,7 @@ class IsolateExtensionHost implements ExtensionHost {
     required DownloadRequest request,
     Object? animeheavenMatch,
     animepahe.AnimeResult? animepaheMatch,
-    tokyoinsider.AnimeResult? tokyoinsiderMatch,
+    Object? tokyoinsiderMatch,
     DownloadPlanningProgressCallback? onProgress,
   }) => _call(
     PlanCall(

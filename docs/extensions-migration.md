@@ -234,7 +234,10 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
   extension under `tsc --strict --checkJs`, and rejects wrong id, resolution
   and audio types.
 
-## Done: step 3, AnimeHeaven ported to JS (uncommitted)
+## Step 3: porting sources to JS
+
+AnimeHeaven: commit `0887e78` (app) and `df682b1` (extensions repo).
+TokyoInsider: committed with the routing generalization.
 
 ### Extension repository (local for now)
 
@@ -245,26 +248,44 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
   `~/Library/Containers/com.senpwai.app/.../SenpwaiData/extensions/`. The
   `SENPWAI_DATA` variable overrides the target. Restart the app after
   installing.
-- The extension's ids are anime `anime.php?<id>` queries and episode gate
+- **Plan agreed with the user:** port every source first, then do the
+  final migration commit that removes all source code and names from this
+  repo, including the per-source tests, which move to the extensions repo.
+- AnimeHeaven: the extension's ids are anime `anime.php?<id>` queries and episode gate
   keys. It has one link per episode (`id: 'sub'`, `audio: 'ja'`, quality left
   undeclared), and it retries the gate request up to 3 times on a
   `HostError`.
+- TokyoInsider:
+  - It's browser-routed (Cloudflare refuses native requests with a 403).
+  - `search` returns the whole `/anime/list` catalogue (about 6,000
+    entries, `reference` cache). It's memoized in the engine for a day, with
+    one shared load across parallel searches.
+  - Anime ids are paths under `/anime/`, and episode ids are absolute
+    episode URLs. Encoded links are decoded in JS with
+    reverse + rot13 + base64 + XOR.
+  - Link ids are file names. Quality and audio come from
+    `ctx.media.parseFileNames`.
 
 ### App routing
 
-- `LocalExtensionHost` looks up the `animeheaven`/`animeheaven` extension
-  source, and the AnimeHeaven slot uses it when it's installed:
-  - Resolving goes through `AnimeheavenDownloadSourceResolver(extension:)`,
-    which delegates to `ExtensionSourceResolver`.
-  - Planning goes through `AnimeDownloadCoordinator(animeheavenExtension:)`.
-- Without the extension, the built-in Dart source still runs.
-- `AnimeheavenSourceMatch` is now `SourceMatch<Object>`. The match's type
-  picks the planner: `ExtensionAnime` means the extension,
-  `animeheaven.AnimeResult` means the Dart source.
-- `HttpLinkRefresh.refresh(job, animeheavenExtension:)` sends AnimeHeaven jobs
-  that have a `linkLocator` to `ExtensionDownloadPlanner.refresh`. Jobs
-  without one were planned by the Dart source and use the old path.
-- **Behaviour change:** with the extension installed, the AnimeHeaven
+- `_extensionSlots` in `source_extension_runtime.dart` maps built-in slots to
+  extension source keys (`<extension>/<source>`): `animeheaven/animeheaven`
+  and `tokyoinsider/tokyoinsider`.
+- `LocalExtensionHost` passes the installed ones as `extensionSources` to
+  `DownloadSourceResolver` (which uses `ExtensionSourceResolver`) and to
+  `AnimeDownloadCoordinator` (which uses `ExtensionDownloadPlanner`).
+  Without the extension, the built-in Dart source still runs.
+- `AnimeheavenSourceMatch` and `TokyoinsiderSourceMatch` are
+  `SourceMatch<Object>`. The match's type picks the planner: `ExtensionAnime`
+  means the extension, anything else means the Dart source.
+- `HttpRecoveryRecipe.extensionSource` records the source key that planned a
+  job. `HttpLinkRefresh.refresh(job, extensions:)` gives those jobs to that
+  extension's `ExtensionDownloadPlanner.refresh`. Built-in TokyoInsider jobs
+  also set `linkLocator`, so `linkLocator` alone can't tell them apart.
+- **New host primitive:** `ctx.media.parseFileNames(names)` runs the app's
+  anitomy parser, plus `parseResolution`, in one round trip. It returns
+  title, season, episode, resolution and audio.
+- **Behaviour change:** with an extension installed, the source's
   request-concurrency setting only caps per-host requests. Episode
   concurrency comes from the manifest's `maxConcurrentEpisodes`.
 
@@ -285,6 +306,16 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
   request, so the test compares file keys, not URLs.
 - **Full suite:** `flutter test` passed 260 tests with 28 skipped.
 - **Not yet verified:** a download from inside the running app.
+- **TokyoInsider:** `integration_test/browser_extension_test.dart` runs with
+  `flutter test ... -d macos` and real WebViews. It copies the extension from
+  the app's data folder (install it with `install.sh` first), then compares
+  it with the built-in source running in a second worker. The macOS run
+  doesn't forward the app's output, so progress and failures go to
+  `integration_test.log` in the app's support folder.
+- **TokyoInsider live status: unverified.** In the harness, the request
+  after verification timed out for the built-in source too. The user reports
+  TokyoInsider is currently broken in the app as well, so the port has only
+  been checked statically.
 
 ## Known gaps
 
@@ -307,6 +338,10 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
   step 4 replaces the enum.
 - **Extension settings:** only manifest defaults apply. Stored values and a
   settings UI come with step 4. `JsExtension.settings` is the hook for them.
+- **Browser origins:** `AppPersistence` reconciles WebView sessions against
+  the source directory's origins only. Once the directory stops listing
+  sources, extension `browserHosts` must feed that reconcile, or a directory
+  update will close their sessions.
 - **Kwik:** AnimePahe's form-session batching has no JS primitive yet.
   Design one during the AnimePahe port.
 
@@ -314,9 +349,11 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
 
 Numbers match the step numbers used above.
 
-3. **Port one source to JS.** Done for AnimeHeaven (see above). Once it has
-   been confirmed in the app, delete the Dart AnimeHeaven source, planner,
-   matcher and tests, along with the `Object` match dispatch.
+3. **Port the sources to JS.** AnimeHeaven and TokyoInsider are done.
+   AnimePahe (needs a Kwik primitive) and Nyaa (torrent candidates) remain.
+   Then do the final migration commit: delete the Dart sources, planners,
+   matchers, per-source tests, `Object` match dispatch and every source name,
+   and move the tests to the extensions repo.
 4. **Extension repository and trust.**
    - Repo index JSON listing id, version, apiVersion, sha256 and signature.
    - Reuse `lib/shared/signed_envelope.dart` for signatures; trust each

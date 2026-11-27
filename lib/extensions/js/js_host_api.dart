@@ -7,12 +7,14 @@ import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
+import 'package:senpwai/anitomy/anitomy.dart' as anitomy;
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/js/extension_manifest.dart';
 import 'package:senpwai/shared/net/interceptors/cookie_manager.dart';
 import 'package:senpwai/shared/net/net.dart';
 import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/shared/net/request_cancellation_scope.dart';
+import 'package:senpwai/sources/shared/shared.dart';
 
 /// Parsed documents and selected elements of one call. JS holds only their
 /// ids; they are released when the call ends.
@@ -61,6 +63,7 @@ class JsHostApi {
     'html.select' => _select(handles, args),
     'crypto.digest' => _digest(args),
     'crypto.aesDecrypt' => _aesDecrypt(args),
+    'media.parseFileNames' => _parseFileNames(args),
     'sleep' => _sleep(args['milliseconds'] as int),
     _ => throw ExtensionHostException('Unknown host operation "$op"'),
   };
@@ -210,6 +213,30 @@ class JsHostApi {
       'html' => target.outerHtml,
       _ => target.attributes[attribute],
     };
+  }
+
+  /// What the app itself reads from release file names, so extensions and
+  /// the planner agree on quality and audio.
+  static List<Map<String, Object?>> _parseFileNames(Map<String, Object?> args) {
+    final names = args['names'];
+    if (names is! List || names.any((name) => name is! String)) {
+      throw const ExtensionHostException('names must be a list of strings');
+    }
+    return [
+      for (final name in names.cast<String>())
+        if (anitomy.parseFilename(name) case final parsed)
+          {
+            'title': parsed.title,
+            'season': parsed.season,
+            'episode': parsed.episode,
+            'resolution': (parsed.resolution ?? parseResolution(name))?.value,
+            'audio': switch (parsed.language) {
+              Language.japanese => 'ja',
+              Language.english => 'en',
+              null => null,
+            },
+          },
+    ];
   }
 
   static String _digest(Map<String, Object?> args) {

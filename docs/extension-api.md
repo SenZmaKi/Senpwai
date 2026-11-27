@@ -174,6 +174,12 @@ element, since every `select` is a round trip.
   - `ctx.crypto.aesDecrypt({ mode, key, iv, data })` takes `cbc`, `ctr` or
     `gcm`, with base64 inputs. A GCM tag is the last 16 bytes of `data`. It
     returns UTF-8 text.
+- **File names**
+  - `ctx.media.parseFileNames(names)` parses release file names with the
+    app's own parser, so the extension and the planner agree. It returns one
+    `{ title, season, episode, resolution, audio }` per name, with `null`
+    for anything a name doesn't reveal. Batch the names; each call is one
+    round trip.
 - **Built-ins:** `atob` and `btoa` are available.
 - **`ctx.sleep(ms)`** waits, and is cancelled with the call.
 - **`ctx.settings`** holds the user's values for the manifest's settings.

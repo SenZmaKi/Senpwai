@@ -148,6 +148,10 @@ class ExtensionSourceClient {
 
   String get name => source.name;
 
+  /// `<extension>/<source>`, saved with jobs so the same source refreshes
+  /// them.
+  String get key => '${extension.manifest.id}/${source.id}';
+
   bool get hasDetails => extension.operations(source.id).contains('details');
 
   Future<List<ExtensionAnime>> search(String query) async =>

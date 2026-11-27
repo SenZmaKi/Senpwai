@@ -314,6 +314,7 @@ class ExtensionDownloadPlanner {
         resolution: resolution?.name,
         language: link.audio?.name,
         linkLocator: link.id,
+        extensionSource: _source.key,
       ),
       source: jobSource,
       animeTitle: request.anime.title.display,
