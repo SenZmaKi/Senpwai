@@ -49,7 +49,7 @@ class TrackingEvent {
 class TrackedAnime {
   final int anilistId;
   final AnilistAnime animeSnapshot;
-  final AnimeSource? preferredSource;
+  final SourceId? preferredSource;
   final bool sourceSelectedByUser;
   final Resolution resolution;
   final Language language;
@@ -84,7 +84,10 @@ class TrackedAnime {
     return TrackedAnime(
       anilistId: _intValue(json['anilistId'], anime.id),
       animeSnapshot: anime,
-      preferredSource: _enumOrNull(AnimeSource.values, json['preferredSource']),
+      preferredSource: switch (json['preferredSource']) {
+        final String id when id.isNotEmpty => SourceId(id),
+        _ => null,
+      },
       sourceSelectedByUser: _boolValue(json['sourceSelectedByUser'], false),
       resolution: _enumValue(
         Resolution.values,
@@ -111,7 +114,7 @@ class TrackedAnime {
   Map<String, dynamic> toJson() => {
     'anilistId': anilistId,
     'animeSnapshot': animeSnapshot.toMap(),
-    'preferredSource': preferredSource?.name,
+    'preferredSource': preferredSource?.value,
     'sourceSelectedByUser': sourceSelectedByUser,
     'resolution': resolution.name,
     'language': language.name,
@@ -126,7 +129,7 @@ class TrackedAnime {
 
   TrackedAnime copyWith({
     AnilistAnime? animeSnapshot,
-    AnimeSource? preferredSource,
+    SourceId? preferredSource,
     bool? sourceSelectedByUser,
     Resolution? resolution,
     Language? language,

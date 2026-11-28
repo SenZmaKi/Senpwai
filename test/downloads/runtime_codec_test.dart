@@ -16,7 +16,7 @@ void main() {
           DownloadBatchQueue(
             id: 'batch-1',
             title: 'Frieren',
-            source: AnimeSource.nyaa,
+            source: const SourceId('example/torrents'),
             createdAt: createdAt,
             itemIds: const ['item-1'],
           ),
@@ -25,7 +25,7 @@ void main() {
           DownloadQueueItem(
             id: 'item-1',
             batchId: 'batch-1',
-            source: AnimeSource.nyaa,
+            source: const SourceId('example/torrents'),
             animeTitle: 'Frieren',
             displayTitle: 'Frieren E01',
             destinationDirectory: 'C:/Anime/Frieren',
@@ -84,7 +84,8 @@ void main() {
         'torrentFiles': 'not-a-list',
       });
 
-      expect(item.source, AnimeSource.nyaa);
+      // Sources are opaque extension ids, kept even when not installed.
+      expect(item.source, const SourceId('futureSource'));
       expect(item.status, DownloadQueueStatus.queued);
       expect(item.totalBytes, 0);
       expect(item.bytesPerSecond, 4.0);
@@ -95,7 +96,7 @@ void main() {
 
     test('round trips HTTP jobs including headers and nullable episode', () {
       const job = PreparedHttpDownloadJob(
-        source: AnimeSource.animepahe,
+        source: SourceId('example/other'),
         animeTitle: 'Frieren',
         displayTitle: 'Frieren E02',
         destinationDirectory: '/anime/frieren',
@@ -112,7 +113,7 @@ void main() {
               )
               as PreparedHttpDownloadJob;
 
-      expect(decoded.source, AnimeSource.animepahe);
+      expect(decoded.source, const SourceId('example/other'));
       expect(decoded.episodeNumber, 2);
       expect(decoded.headers, job.headers);
       expect(decoded.targetFilePath, endsWith('Frieren E02.mp4'));
@@ -120,7 +121,7 @@ void main() {
 
     test('round trips torrent jobs through JSON-compatible transport', () {
       final job = PreparedTorrentDownloadJob(
-        source: AnimeSource.nyaa,
+        source: const SourceId('example/torrents'),
         animeTitle: 'Frieren',
         displayTitle: 'Frieren batch',
         destinationDirectory: '/anime/frieren',

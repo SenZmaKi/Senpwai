@@ -7,30 +7,24 @@ flutter analyze
 flutter test
 ```
 
-AnimePahe and TokyoInsider live-source tests use the embedded browser transport.
-They carry the `browser` tag and are skipped during normal test runs so a
-missing WebView session or a remote-site change does not break the local suite.
+Senpwai ships no content sources, so its tests use fixture extensions (see
+`test/extensions/support/`) and fakes. Tests for real extensions live with the
+extensions, in their own repository, and run through Senpwai's runtime there.
 
-Run only those browser-dependent tests explicitly with:
-
-```shell
-flutter test --tags browser --run-skipped
-```
-
-These remain live integration checks: they require network access and a working
-WebView/browser transport environment.
-
-AniList, Nyaa, AnimeHeaven, and other direct HTTP checks carry the `network` tag and are also
-skipped by default because remote availability and rate limits are outside the
-app's control. Run them explicitly with:
+AniList and other live checks carry the `network` tag and are skipped by
+default because remote availability and rate limits are outside the app's
+control. Run them explicitly with:
 
 ```shell
 flutter test --tags network --run-skipped
 ```
 
-`test/downloads/animeheaven_planner_test.dart` is an end-to-end check: it
-matches an AniList entry, plans the download, and downloads one full episode
-(~170 MB) through the HTTP download engine.
+Tests that need an initialized WebView carry the `browser` tag and are skipped
+the same way:
+
+```shell
+flutter test --tags browser --run-skipped
+```
 
 Loopback HTTP integration tests carry the `local-http` tag. They run normally
 in Linux CI but are skipped on Windows hosts where localhost traffic is

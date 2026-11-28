@@ -5,7 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:logging/logging.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/extension_protocol.dart';
@@ -44,7 +44,7 @@ class IsolateExtensionHost implements ExtensionHost {
   @override
   Future<SourceMatchState<Object>> resolveSource(
     AnilistAnimeBase anime,
-    AnimeSource source,
+    SourceId source,
     SourcePreferences preferences,
   ) => _call(ResolveSourceCall(anime, source, preferences));
 
@@ -57,28 +57,21 @@ class IsolateExtensionHost implements ExtensionHost {
   @override
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
-    Object? animeheavenMatch,
-    Object? animepaheMatch,
-    Object? tokyoinsiderMatch,
+    Object? match,
     DownloadPlanningProgressCallback? onProgress,
   }) => _call(
-    PlanCall(
-      request: request,
-      animeheavenMatch: animeheavenMatch,
-      animepaheMatch: animepaheMatch,
-      tokyoinsiderMatch: tokyoinsiderMatch,
-    ),
+    PlanCall(request: request, match: match),
     onProgress: onProgress,
   );
 
   @override
-  Future<List<NyaaManualSearchCandidate>> searchNyaaManualCandidates({
+  Future<List<TorrentManualSearchCandidate>> searchTorrentManualCandidates({
     required DownloadRequest request,
     required int episodeNumber,
     required String query,
-    NyaaManualSearchFilters filters = const NyaaManualSearchFilters(),
+    TorrentManualSearchFilters filters = const TorrentManualSearchFilters(),
   }) => _call(
-    SearchNyaaCall(
+    SearchTorrentCall(
       request: request,
       episodeNumber: episodeNumber,
       query: query,
@@ -87,12 +80,12 @@ class IsolateExtensionHost implements ExtensionHost {
   );
 
   @override
-  Future<PreparedTorrentDownloadJob> planManualNyaaEpisode({
+  Future<PreparedTorrentDownloadJob> planManualTorrentEpisode({
     required DownloadRequest request,
     required int episodeNumber,
-    required NyaaManualSearchCandidate candidate,
+    required TorrentManualSearchCandidate candidate,
   }) => _call(
-    PlanManualNyaaCall(
+    PlanManualTorrentCall(
       request: request,
       episodeNumber: episodeNumber,
       candidate: candidate,
@@ -108,6 +101,11 @@ class IsolateExtensionHost implements ExtensionHost {
 
   @override
   Future<void> clearNetworkSession() => _call(const ClearNetworkSessionCall());
+
+  /// Extensions load when the worker starts, so the next call starts a new
+  /// one. Calls still running in the old worker fail.
+  @override
+  Future<void> reloadExtensions() => _stopWorker();
 
   /// Calls inside a [runWithRequestCancelToken] scope are cancelled in the
   /// worker when that scope's token is cancelled.
@@ -163,6 +161,10 @@ class IsolateExtensionHost implements ExtensionHost {
 
   Future<void> dispose() async {
     _disposed = true;
+    await _stopWorker();
+  }
+
+  Future<void> _stopWorker() async {
     final worker = _worker;
     _worker = null;
     if (worker == null) return;

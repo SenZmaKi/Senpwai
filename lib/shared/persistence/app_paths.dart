@@ -18,8 +18,9 @@ class AppPaths {
 
   /// Installed extensions, one directory per extension id.
   final Directory extensionsDirectory;
-  final File sourceDirectoryFile;
-  final File sourceDirectoryFetchStateFile;
+
+  /// The extension repositories the user added.
+  final File extensionRepositoriesFile;
   final Directory cacheDirectory;
   final Directory stateDirectory;
   final File windowStateFile;
@@ -43,8 +44,7 @@ class AppPaths {
     required this.extensionCookiesDirectory,
     required this.extensionDioCacheDirectory,
     required this.extensionsDirectory,
-    required this.sourceDirectoryFile,
-    required this.sourceDirectoryFetchStateFile,
+    required this.extensionRepositoriesFile,
     required this.cacheDirectory,
     required this.stateDirectory,
     required this.windowStateFile,
@@ -119,11 +119,8 @@ class AppPaths {
       extensionsDirectory: Directory(
         path.join(rootDirectory.path, 'extensions'),
       ),
-      sourceDirectoryFile: File(
-        path.join(networkDirectory.path, 'source_directory.json'),
-      ),
-      sourceDirectoryFetchStateFile: File(
-        path.join(networkDirectory.path, 'source_directory_fetch_state.json'),
+      extensionRepositoriesFile: File(
+        path.join(stateDirectory.path, 'extension_repositories.json'),
       ),
       cacheDirectory: cacheDirectory,
       stateDirectory: stateDirectory,

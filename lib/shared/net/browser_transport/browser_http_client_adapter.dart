@@ -55,8 +55,8 @@ class BrowserHttpClientAdapter implements HttpClientAdapter {
             'Browser request body timed out.',
           );
     // Browser sessions settle on HTTPS, and an HTTPS document cannot fetch
-    // plain HTTP (WebKit reports "Load failed"), e.g. AnimePahe's pahe.win
-    // links. Upgrade before choosing the session origin.
+    // plain HTTP (WebKit reports "Load failed"), e.g. redirect links that
+    // still use http. Upgrade before choosing the session origin.
     final uri = options.uri.isScheme('http')
         ? options.uri.replace(scheme: 'https')
         : options.uri;

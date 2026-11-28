@@ -73,9 +73,9 @@ class _SemaphoreLease {
 /// The host limit is resolved per request, allowing a source directory update
 /// to move a host without rebuilding the Dio client.
 ///
-/// Example — cap nyaa.si at 5 concurrent requests:
+/// Example — cap torrent.si at 5 concurrent requests:
 /// ```dart
-/// ConcurrencyInterceptor((host) => host == 'nyaa.si' ? 5 : null)
+/// ConcurrencyInterceptor((host) => host == 'torrent.si' ? 5 : null)
 /// ```
 class ConcurrencyInterceptor extends Interceptor {
   static const _semaphoreExtraKey = 'concurrency_semaphore';

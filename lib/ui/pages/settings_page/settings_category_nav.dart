@@ -19,7 +19,7 @@ enum SettingsCategory {
   sources(
     'Sources & Search',
     Icons.source_rounded,
-    'Providers priority & Nyaa filters',
+    'Extensions, priority & torrent filters',
   ),
   tracking(
     'Tracking & AniList',

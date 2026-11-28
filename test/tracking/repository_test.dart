@@ -55,13 +55,13 @@ void main() {
 
     expect(trackedAnime, hasLength(1));
     final locked = trackedAnime.single.copyWith(
-      preferredSource: AnimeSource.nyaa,
+      preferredSource: const SourceId('example/torrents'),
       sourceSelectedByUser: true,
     );
     final repository = TrackingRepository(file: file);
     await repository.save([locked]);
     final restored = (await repository.load()).single;
-    expect(restored.preferredSource, AnimeSource.nyaa);
+    expect(restored.preferredSource, const SourceId('example/torrents'));
     expect(restored.sourceSelectedByUser, isTrue);
     await repository.save([
       restored.copyWith(
@@ -72,7 +72,7 @@ void main() {
     final customized = (await repository.load()).single;
     expect(customized.resolution, Resolution.res720p);
     expect(customized.language, Language.english);
-    expect(customized.preferredSource, AnimeSource.nyaa);
+    expect(customized.preferredSource, const SourceId('example/torrents'));
     expect(customized.downloadFolder, restored.downloadFolder);
     final automatic = restored.copyWith(clearPreferredSource: true);
     await repository.save([automatic]);

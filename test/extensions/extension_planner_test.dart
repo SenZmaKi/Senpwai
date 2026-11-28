@@ -54,7 +54,7 @@ void main() {
     bool allowQualityFallback = true,
   }) => DownloadRequest(
     anime: _series(),
-    source: AnimeSource.animeheaven,
+    source: const SourceId('example/episodes'),
     startEpisode: 1,
     endEpisode: 3,
     downloadFolder: folder.path,
@@ -67,8 +67,10 @@ void main() {
 
   String base() => 'http://127.0.0.1:${server.port}';
 
-  ExtensionDownloadPlanner planner() =>
-      ExtensionDownloadPlanner(client, jobSource: AnimeSource.animeheaven);
+  ExtensionDownloadPlanner planner() => ExtensionDownloadPlanner(
+    client,
+    jobSource: const SourceId('example/episodes'),
+  );
 
   group('extension source', () {
     test('lists, details and resolves through the host', () async {
@@ -101,7 +103,7 @@ void main() {
     test('plans the requested variant and skips recaps', () async {
       final batch = await ExtensionDownloadPlanner(
         client,
-        jobSource: AnimeSource.animeheaven,
+        jobSource: const SourceId('example/episodes'),
       ).plan(request: request(), anime: _anime());
 
       final jobs = batch.jobs.cast<PreparedHttpDownloadJob>();
@@ -118,7 +120,7 @@ void main() {
       await expectLater(
         ExtensionDownloadPlanner(
           client,
-          jobSource: AnimeSource.animeheaven,
+          jobSource: const SourceId('example/episodes'),
         ).plan(
           request: request(
             language: Language.english,
@@ -178,7 +180,7 @@ void main() {
     test('refreshes the exact saved file', () async {
       final planner = ExtensionDownloadPlanner(
         client,
-        jobSource: AnimeSource.animeheaven,
+        jobSource: const SourceId('example/episodes'),
       );
       final batch = await planner.plan(request: request(), anime: _anime());
       final job = batch.jobs.first as PreparedHttpDownloadJob;

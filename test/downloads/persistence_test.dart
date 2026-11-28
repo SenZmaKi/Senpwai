@@ -16,7 +16,7 @@ void main() {
   tearDown(() async => directory.delete(recursive: true));
 
   PreparedHttpDownloadJob job(int n) => PreparedHttpDownloadJob(
-    source: AnimeSource.animepahe,
+    source: const SourceId('example/other'),
     animeTitle: 'Show',
     displayTitle: 'Episode $n',
     destinationDirectory: directory.path,
@@ -38,7 +38,7 @@ void main() {
         DownloadQueueItem(
           id: '$n',
           batchId: n == 3 ? 'later' : 'first',
-          source: AnimeSource.animepahe,
+          source: const SourceId('example/other'),
           animeTitle: 'Show',
           displayTitle: 'Episode $n',
           destinationDirectory: directory.path,
@@ -57,7 +57,7 @@ void main() {
         DownloadBatchQueue(
           id: id,
           title: 'Show',
-          source: AnimeSource.animepahe,
+          source: const SourceId('example/other'),
           createdAt: DateTime.utc(2026),
           itemIds: id == 'first' ? ['2', '1'] : ['3'],
         ),
@@ -117,7 +117,7 @@ void main() {
     'torrent metadata, selection and seeding state survive reopening',
     () async {
       final job = PreparedTorrentDownloadJob(
-        source: AnimeSource.nyaa,
+        source: const SourceId('example/torrents'),
         animeTitle: 'Show',
         displayTitle: 'Batch',
         destinationDirectory: directory.path,
@@ -133,7 +133,8 @@ void main() {
         id: 'torrent',
         bytesPerSecond: 0,
         batchId: 'batch',
-        source: AnimeSource.nyaa,
+        source: const SourceId('example/torrents'),
+        isTorrent: true,
         animeTitle: 'Show',
         displayTitle: 'Batch',
         destinationDirectory: directory.path,

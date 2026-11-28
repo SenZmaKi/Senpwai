@@ -5,35 +5,13 @@ export 'http_recovery_recipe.dart';
 
 import 'package:path/path.dart' as path;
 import 'package:senpwai/anilist/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 
-enum AnimeSource { animeheaven, nyaa, animepahe, tokyoinsider }
-
-DownloadUserError? sourceAudioSelectionError(
-  AnimeSource? source,
-  Language language,
-) => source == AnimeSource.animeheaven && language == Language.english
-    ? const DownloadUserError(
-        title: 'English audio unavailable',
-        description:
-            'AnimeHeaven only offers Japanese audio. Select Japanese audio or choose another source.',
-      )
-    : null;
-
-extension AnimeSourceExtension on AnimeSource {
-  String get label => switch (this) {
-    AnimeSource.animeheaven => 'AnimeHeaven',
-    AnimeSource.animepahe => 'AnimePahe',
-    AnimeSource.tokyoinsider => 'TokyoInsider',
-    AnimeSource.nyaa => 'Nyaa',
-  };
-
-  /// Whether this source routes requests through the embedded WebView.
-  bool get usesBrowserTransport => switch (this) {
-    AnimeSource.animepahe || AnimeSource.tokyoinsider => true,
-    AnimeSource.animeheaven || AnimeSource.nyaa => false,
-  };
+/// An installed extension source, as `<extension>/<source>`. Sources are not
+/// built in: they come from whatever extensions the user installed.
+extension type const SourceId(String value) {
+  String get extensionId => value.split('/').first;
 }
 
 enum DownloadQueueStatus {
@@ -160,7 +138,7 @@ class DownloadUserError implements Exception {
 }
 
 sealed class PreparedDownloadJob {
-  final AnimeSource source;
+  final SourceId source;
   final String animeTitle;
   final String displayTitle;
   final String destinationDirectory;
@@ -221,7 +199,7 @@ class TorrentReviewMetadata {
   final int? seeders;
   final String? languageLabel;
   final bool isBatch;
-  final NyaaSearchConfiguration? searchConfiguration;
+  final TorrentSearchConfiguration? searchConfiguration;
   final List<int> batchEpisodeNumbers;
   final Map<int, int> batchEpisodeFileSizes;
 
@@ -263,29 +241,29 @@ final class PreparedTorrentDownloadJob extends PreparedDownloadJob {
 class PreparedDownloadBatch {
   final List<PreparedDownloadJob> jobs;
   final List<DownloadNotice> notices;
-  final List<NyaaEpisodeResolutionIssue> nyaaEpisodeIssues;
+  final List<TorrentEpisodeResolutionIssue> torrentEpisodeIssues;
   final List<int> unavailableEpisodeNumbers;
 
   const PreparedDownloadBatch({
     required this.jobs,
     this.notices = const [],
-    this.nyaaEpisodeIssues = const [],
+    this.torrentEpisodeIssues = const [],
     this.unavailableEpisodeNumbers = const [],
   });
 
   bool get requiresUserInteraction =>
-      nyaaEpisodeIssues.isNotEmpty || unavailableEpisodeNumbers.isNotEmpty;
+      torrentEpisodeIssues.isNotEmpty || unavailableEpisodeNumbers.isNotEmpty;
 
   PreparedDownloadBatch copyWith({
     List<PreparedDownloadJob>? jobs,
     List<DownloadNotice>? notices,
-    List<NyaaEpisodeResolutionIssue>? nyaaEpisodeIssues,
+    List<TorrentEpisodeResolutionIssue>? torrentEpisodeIssues,
     List<int>? unavailableEpisodeNumbers,
   }) {
     return PreparedDownloadBatch(
       jobs: jobs ?? this.jobs,
       notices: notices ?? this.notices,
-      nyaaEpisodeIssues: nyaaEpisodeIssues ?? this.nyaaEpisodeIssues,
+      torrentEpisodeIssues: torrentEpisodeIssues ?? this.torrentEpisodeIssues,
       unavailableEpisodeNumbers:
           unavailableEpisodeNumbers ?? this.unavailableEpisodeNumbers,
     );
@@ -355,7 +333,7 @@ class TorrentFileProgress {
 class DownloadQueueItem {
   final String id;
   final String batchId;
-  final AnimeSource source;
+  final SourceId source;
   final String animeTitle;
   final String displayTitle;
   final String destinationDirectory;
@@ -371,6 +349,9 @@ class DownloadQueueItem {
   final TorrentLiveStats? torrentStats;
   final List<TorrentFileProgress> torrentFiles;
   final bool seedingTargetReached;
+
+  /// Downloaded with the torrent engine rather than over HTTP.
+  final bool isTorrent;
 
   const DownloadQueueItem({
     required this.id,
@@ -391,9 +372,8 @@ class DownloadQueueItem {
     this.torrentStats,
     this.torrentFiles = const [],
     this.seedingTargetReached = false,
+    this.isTorrent = false,
   });
-
-  bool get isTorrent => source == AnimeSource.nyaa;
 
   bool get isSeedingPhase =>
       status == DownloadQueueStatus.seeding ||
@@ -442,6 +422,7 @@ class DownloadQueueItem {
       torrentStats: torrentStats ?? this.torrentStats,
       torrentFiles: torrentFiles ?? this.torrentFiles,
       seedingTargetReached: seedingTargetReached ?? this.seedingTargetReached,
+      isTorrent: isTorrent,
     );
   }
 }
@@ -449,7 +430,7 @@ class DownloadQueueItem {
 class DownloadBatchQueue {
   final String id;
   final String title;
-  final AnimeSource source;
+  final SourceId source;
   final DateTime createdAt;
   final List<String> itemIds;
 
@@ -463,7 +444,7 @@ class DownloadBatchQueue {
 
   DownloadBatchQueue copyWith({
     String? title,
-    AnimeSource? source,
+    SourceId? source,
     List<String>? itemIds,
   }) {
     return DownloadBatchQueue(
@@ -505,7 +486,7 @@ class DownloadManagerState {
 
 class DownloadRequest {
   final AnilistAnimeBase anime;
-  final AnimeSource source;
+  final SourceId source;
   final int startEpisode;
   final int endEpisode;
   final List<int> episodeNumbers;

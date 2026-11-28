@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:logging/logging.dart';
-import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/download/download_config.dart';
 import 'package:senpwai/shared/net/download/http_checkpoint.dart';
 import 'package:senpwai/shared/persistence/json_file_store.dart';
@@ -44,7 +42,6 @@ class Download {
   late final DownloadState state = DownloadState(params: params);
   Future<void>? _downloadFuture;
   _OffsetFileWriter? _targetWriter;
-  int _activeKwikConnections = 0;
   final File? checkpointFile;
   final void Function(int bytes, String? restartReason)? onRestored;
   HttpCheckpoint? _checkpoint;
@@ -102,7 +99,7 @@ class Download {
       options: Options(
         headers: {
           ...?headers,
-          // AnimeHeaven treats 0-0 as a full-file request; use two bytes.
+          // Some servers treat 0-0 as a full-file request; use two bytes.
           'Range': 'bytes=0-1',
           'Accept-Encoding': 'identity',
         },
@@ -139,20 +136,6 @@ class Download {
           'Could not determine the final content length for this file.',
         );
       }
-      if (_isKwikRequest(response.realUri, headers)) {
-        log.infoWithMetadata(
-          'Kwik range probe completed',
-          metadata: {
-            'host': response.realUri.host,
-            'statusCode': response.statusCode,
-            'contentRange': contentRange,
-            'contentLength': contentLength,
-            'supportsRangeRequests': supportsRangeRequests,
-            'sizeBytes': sizeBytes,
-            'contentType': response.headers.value(Headers.contentTypeHeader),
-          },
-        );
-      }
       return ResolvedDownloadTarget(
         resolvedUrl: response.realUri.toString(),
         sizeBytes: sizeBytes,
@@ -179,22 +162,6 @@ class Download {
     final size = match?.group(1);
     return size == null ? null : int.tryParse(size);
   }
-
-  static bool _isKwikUrl(Uri uri) {
-    final host = uri.host.toLowerCase();
-    return host == 'kwik.cx' || host.endsWith('.kwik.cx');
-  }
-
-  static bool _isKwikRequest(Uri url, Map<String, dynamic>? headers) {
-    if (_isKwikUrl(url)) return true;
-    final referer = headers?.entries
-        .firstWhereOrNull((entry) => entry.key.toLowerCase() == 'referer')
-        ?.value;
-    return referer is String && _isKwikUrl(Uri.tryParse(referer) ?? Uri());
-  }
-
-  bool get _isKwikDownload =>
-      _isKwikRequest(Uri.parse(params.url), params.headers);
 
   static String? _contentDispositionFilename(String? contentDisposition) {
     if (contentDisposition == null) return null;
@@ -296,7 +263,6 @@ class Download {
   }) async {
     StreamSubscription<Uint8List>? subscription;
     int bytes = 0;
-    String? firstChunkFingerprint;
     final targetWriter =
         _targetWriter ??
         (throw StateError('The download target writer is not open.'));
@@ -304,11 +270,6 @@ class Download {
       partNumber,
       cancelOnPause: rangeRequestSupport == _RangeRequestSupport.supported,
     );
-    final isKwikDownload = _isKwikDownload;
-    if (isKwikDownload) {
-      _activeKwikConnections += 1;
-    }
-
     try {
       final response = await _establishConnection(
         offset,
@@ -351,31 +312,6 @@ class Download {
           );
         }
         expectedResponseBytes = actualEnd - offset + 1;
-      }
-
-      if (isKwikDownload) {
-        log.infoWithMetadata(
-          'Kwik part connection established',
-          metadata: {
-            'fileName': params.targetFile.uri.pathSegments.last,
-            'part': partNumber,
-            'activeConnectionsForFile': _activeKwikConnections,
-            'configuredParts': params.numberOfParts,
-            'requestedRange': _requestedRange(
-              offset,
-              length,
-              rangeRequestSupport,
-            ),
-            'statusCode': response.statusCode,
-            'contentRange': response.headers.value('content-range'),
-            'contentLength': response.headers.value(
-              Headers.contentLengthHeader,
-            ),
-            'contentType': response.headers.value(Headers.contentTypeHeader),
-            'server': response.headers.value('server'),
-            'via': response.headers.value('via'),
-          },
-        );
       }
 
       final encoding = response.headers.value('content-encoding');
@@ -424,8 +360,6 @@ class Download {
               if (part != null) part.record(offset + bytes, data);
             });
 
-            firstChunkFingerprint ??= _fingerprint(data);
-
             state.addProgress(
               DownloadProgress(
                 partNumber: partNumber,
@@ -455,25 +389,6 @@ class Download {
       state.registerPart(partNumber, subscription, completer);
       await completer.future;
 
-      if (isKwikDownload) {
-        log.infoWithMetadata(
-          'Kwik part connection completed',
-          metadata: {
-            'fileName': params.targetFile.uri.pathSegments.last,
-            'part': partNumber,
-            'requestedRange': _requestedRange(
-              offset,
-              length,
-              rangeRequestSupport,
-            ),
-            'receivedBytes': bytes,
-            'expectedBytes': length,
-            'byteCountMatches': bytes == length,
-            'firstChunkFingerprint': firstChunkFingerprint,
-          },
-        );
-      }
-
       if (!state.isTerminal &&
           !state.isPaused &&
           bytes != expectedResponseBytes) {
@@ -491,26 +406,7 @@ class Download {
       await subscription?.cancel();
       state.unregisterPart(partNumber);
       state.unregisterIterationToken(partNumber);
-      if (isKwikDownload) {
-        _activeKwikConnections -= 1;
-      }
     }
-  }
-
-  String _requestedRange(
-    int offset,
-    int length,
-    _RangeRequestSupport rangeRequestSupport,
-  ) => rangeRequestSupport == _RangeRequestSupport.supported
-      ? 'bytes=$offset-${offset + length - 1}'
-      : 'full file';
-
-  String _fingerprint(Uint8List data) {
-    final sampleLength = data.length < 16 ? data.length : 16;
-    return data
-        .take(sampleLength)
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
   }
 
   /// Helper to configure the Dio request for a specific range.

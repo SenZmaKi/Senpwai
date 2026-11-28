@@ -7,7 +7,7 @@ import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 
 const _job = PreparedHttpDownloadJob(
-  source: AnimeSource.animepahe,
+  source: SourceId('example/other'),
   animeTitle: 'Frieren',
   displayTitle: 'Frieren E02',
   destinationDirectory: '/anime/frieren',
@@ -33,7 +33,7 @@ void main() {
 
   test('forwards refreshes to the extension host', () async {
     extensions.result = () async => const PreparedHttpDownloadJob(
-      source: AnimeSource.animepahe,
+      source: SourceId('example/other'),
       animeTitle: 'Frieren',
       displayTitle: 'Frieren E02',
       destinationDirectory: '/anime/frieren',
@@ -60,9 +60,9 @@ void main() {
     'browser unavailable': const BrowserUnavailableException('no UI'),
     'stopped runtime': const ExtensionHostException('stopped', retryable: true),
     'server error': DioException(
-      requestOptions: RequestOptions(path: 'https://animepahe.test'),
+      requestOptions: RequestOptions(path: 'https://source.test'),
       response: Response<void>(
-        requestOptions: RequestOptions(path: 'https://animepahe.test'),
+        requestOptions: RequestOptions(path: 'https://source.test'),
         statusCode: 503,
       ),
       type: DioExceptionType.badResponse,

@@ -14,7 +14,7 @@ import 'package:senpwai/ui/components/skip_fillers_control.dart';
 import 'package:senpwai/ui/components/confirm_dialog.dart';
 import 'package:senpwai/ui/pages/anime_page/anime_download_button.dart';
 import 'package:senpwai/ui/components/toast.dart';
-import 'package:senpwai/ui/pages/anime_page/nyaa_review/nyaa_review_sheet.dart';
+import 'package:senpwai/ui/pages/anime_page/torrent_review/torrent_review_sheet.dart';
 import 'package:senpwai/ui/pages/anime_page/download_widgets.dart';
 import 'package:senpwai/ui/shared/responsive.dart';
 import 'package:senpwai/sources/shared/shared.dart';
@@ -339,21 +339,7 @@ class _AnimeDownloadSectionState extends ConsumerState<AnimeDownloadSection> {
                       options: Language.values,
                       selected: state.selectedLanguage,
                       labelBuilder: (l) => l.toString(),
-                      onSelected: (language) {
-                        final error = sourceAudioSelectionError(
-                          notifier.currentState.selectedSource,
-                          language,
-                        );
-                        if (error != null) {
-                          AppToast.showError(
-                            context,
-                            title: error.title,
-                            description: error.description,
-                          );
-                          return;
-                        }
-                        notifier.setLanguage(language);
-                      },
+                      onSelected: notifier.setLanguage,
                     ),
                   ),
                 ],
@@ -462,17 +448,18 @@ class _AnimeDownloadSectionState extends ConsumerState<AnimeDownloadSection> {
       if (!context.mounted) {
         return;
       }
-      final isNyaa =
-          preparedBatch.jobs.any((j) => j.source == AnimeSource.nyaa) ||
-          preparedBatch.nyaaEpisodeIssues.isNotEmpty;
-      final skipNyaaReview = ref
+      final isTorrent =
+          preparedBatch.jobs.any((j) => j is PreparedTorrentDownloadJob) ||
+          preparedBatch.torrentEpisodeIssues.isNotEmpty;
+      final skipTorrentReview = ref
           .read(AppSettingsNotifier.provider)
           .sources
-          .skipNyaaReviewWhenUnambiguous;
-      if (isNyaa &&
-          (!skipNyaaReview || preparedBatch.nyaaEpisodeIssues.isNotEmpty)) {
+          .skipTorrentReviewWhenUnambiguous;
+      if (isTorrent &&
+          (!skipTorrentReview ||
+              preparedBatch.torrentEpisodeIssues.isNotEmpty)) {
         notifier.setSubmissionStage(DownloadSubmissionStage.reviewing);
-        final resolvedBatch = await NyaaReviewSheet.show(
+        final resolvedBatch = await TorrentReviewSheet.show(
           context,
           batch: preparedBatch,
           notifier: notifier,

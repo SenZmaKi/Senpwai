@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/shared/persistence/app_persistence.dart';
+import 'package:senpwai/ui/components/source_icon.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/tracking/notifier.dart';
@@ -185,14 +186,15 @@ class SettingsSearchResults extends ConsumerWidget {
       'Incoming TCP Incoming uTP Outgoing TCP Outgoing uTP',
       'Proxy Host Port Username Password ${torrent.proxyMode.label}',
       'Bind torrents to VPN VPN Interface adapter kill switch ${torrent.vpnInterface}',
-      'Provider Priority Activation drag reorder source toggle enabled disabled',
-      for (final source in settings.sources.priority) source.label,
-      'Browser Transport Timeout memory inactivity ${settings.sources.browserTransportIdleTimeoutMinutes} minutes AnimePahe',
-      'Nyaa Search Filtering default filters sorting torrent searches',
+      'Extensions repositories install update uninstall github url',
+      'Source Priority Activation drag reorder source toggle enabled disabled',
+      for (final source in AppPersistence.sources.sources) source.name,
+      'Browser Transport Timeout memory inactivity ${settings.sources.browserTransportIdleTimeoutMinutes} minutes',
+      'Torrent Search Filtering default filters sorting torrent searches',
       'Exact Episode Only Same Season Only Manual Sort Order Minimum Seeders',
-      'Skip Nyaa Review When Ready no episode reconciliation needed',
-      'Skip Unavailable Nyaa Episodes missing reconciliation default',
-      settings.sources.nyaaDefaultFilters.sort.label,
+      'Skip Torrent Review When Ready no episode reconciliation needed',
+      'Skip Unavailable Torrent Episodes missing reconciliation default',
+      settings.sources.torrentDefaultFilters.sort.label,
       'AniList Account profile username log in log out connected',
       'Tracked Anime Auto-Downloader monitors releases downloads new episodes',
       'Check interval Check now No tracked anime',

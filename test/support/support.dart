@@ -3,11 +3,8 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
-import 'package:senpwai/extensions/extension_protocol.dart';
-import 'package:senpwai/extensions/source_extension_runtime.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
-import 'package:senpwai/shared/source_directory/source_directory.dart';
 
 final _log = Logger("senpwai.test.support.timeit");
 Directory? _testPersistenceDirectory;
@@ -24,14 +21,6 @@ Future<void> setupTestApp() async {
     'senpwai-test-persistence-',
   );
   await AppPersistence.initialize(rootDirectory: _testPersistenceDirectory);
-  // Source tests call sources directly in the test isolate rather than
-  // through the extension worker, so give this isolate the worker's limits.
-  applySourceNetworkSettings(
-    ExtensionWorkerSettings.from(
-      SourceDirectory.instance,
-      AppPersistence.settings,
-    ),
-  );
   await configureFileLogging(AppPersistence.paths.logsDirectory);
 }
 

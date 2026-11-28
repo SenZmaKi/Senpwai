@@ -3,8 +3,10 @@ import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/downloads/anime_download_session.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
-import 'package:senpwai/ui/components/toast.dart';
-import 'package:senpwai/ui/pages/anime_page/anime_source_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:senpwai/extensions/extensions_notifier.dart';
+import 'package:senpwai/settings/notifier.dart';
+import 'package:senpwai/ui/components/source_icon.dart';
 
 const downloadResolutionOptions = [
   Resolution.res1080p,
@@ -15,7 +17,7 @@ const downloadResolutionOptions = [
 
 // ── Source dropdown ───────────────────────────────────────────────────────────
 
-class SourceDropdown extends StatelessWidget {
+class SourceDropdown extends ConsumerWidget {
   final AnimeDownloadSessionState state;
   final AnimeDownloadSessionNotifier notifier;
 
@@ -26,11 +28,28 @@ class SourceDropdown extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final selected = state.selectedSource;
-    final accentColor = selected?.color ?? theme.colorScheme.outline;
+    final catalog = ref.watch(
+      ExtensionsNotifier.provider.select((state) => state.catalog),
+    );
+    final sources = ref
+        .watch(AppSettingsNotifier.provider.select((s) => s.sources))
+        .ordered(catalog.sources.map((source) => source.id))
+        .map((id) => catalog[id]!)
+        .toList();
+    final selected = state.selectedSource == null
+        ? null
+        : catalog[state.selectedSource!];
+    final accentColor = selected == null
+        ? theme.colorScheme.outline
+        : selected.accent(theme);
     final isLoadingSources = !state.allSourcesResolved;
+    final hint = sources.isEmpty
+        ? 'No sources installed · Settings → Extensions'
+        : isLoadingSources
+        ? 'Loading sources...'
+        : 'No source available';
 
     return DropdownButtonHideUnderline(
       child: Container(
@@ -50,13 +69,13 @@ class SourceDropdown extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: DropdownButton<AnimeSource>(
-          value: state.selectedSource,
+        child: DropdownButton<SourceId>(
+          value: selected?.id,
           isExpanded: true,
           isDense: true,
           hint: Row(
             children: [
-              if (isLoadingSources) ...[
+              if (isLoadingSources && sources.isNotEmpty) ...[
                 SizedBox(
                   width: 14,
                   height: 14,
@@ -67,69 +86,58 @@ class SourceDropdown extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              Text(
-                isLoadingSources ? 'Loading sources...' : 'No source available',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+              Flexible(
+                child: Text(
+                  hint,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                  ),
                 ),
               ),
             ],
           ),
           // Custom selected-state rendering (icon + colored label)
-          selectedItemBuilder: (_) => AnimeSource.values.map((source) {
+          selectedItemBuilder: (_) => sources.map((source) {
             return Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: Image.asset(
-                    source.iconAsset,
-                    width: 16,
-                    height: 16,
-                    errorBuilder: (_, __, ___) =>
-                        Icon(Icons.public, size: 16, color: source.color),
-                  ),
-                ),
+                SourceIcon(source: source),
                 const SizedBox(width: 8),
                 Text(
-                  source.label,
+                  source.name,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: source.color,
+                    color: source.accent(theme),
                   ),
                 ),
               ],
             );
           }).toList(),
-          items: AnimeSource.values.map((source) {
-            final status = state.sourceStatus(source);
-            final isAvailable = state.isSourceAvailable(source);
+          items: sources.map((source) {
+            final status = state.sourceStatus(source.id);
+            final isAvailable = state.isSourceAvailable(source.id);
             final isLoading = status == SourceMatchStatus.loading;
-            final sourceColor = source.color;
-            return DropdownMenuItem<AnimeSource>(
-              value: source,
+            return DropdownMenuItem<SourceId>(
+              value: source.id,
               enabled: isAvailable,
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: Opacity(
-                      opacity: isAvailable ? 1.0 : 0.35,
-                      child: Image.asset(
-                        source.iconAsset,
-                        width: 16,
-                        height: 16,
-                        errorBuilder: (_, __, ___) =>
-                            Icon(Icons.public, size: 16, color: sourceColor),
-                      ),
-                    ),
+                  Opacity(
+                    opacity: isAvailable ? 1.0 : 0.35,
+                    child: SourceIcon(source: source),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    source.label,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: isAvailable
-                          ? theme.colorScheme.onSurface
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.35),
+                  Flexible(
+                    child: Text(
+                      source.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: isAvailable
+                            ? theme.colorScheme.onSurface
+                            : theme.colorScheme.onSurface.withValues(
+                                alpha: 0.35,
+                              ),
+                      ),
                     ),
                   ),
                   if (isLoading) ...[
@@ -139,7 +147,7 @@ class SourceDropdown extends StatelessWidget {
                       height: 12,
                       child: CircularProgressIndicator(
                         strokeWidth: 1.5,
-                        color: sourceColor,
+                        color: source.accent(theme),
                       ),
                     ),
                   ],
@@ -148,20 +156,7 @@ class SourceDropdown extends StatelessWidget {
             );
           }).toList(),
           onChanged: (source) {
-            if (source == null) return;
-            final error = sourceAudioSelectionError(
-              source,
-              notifier.currentState.selectedLanguage,
-            );
-            if (error != null) {
-              AppToast.showError(
-                context,
-                title: error.title,
-                description: error.description,
-              );
-              return;
-            }
-            notifier.selectSource(source);
+            if (source != null) notifier.selectSource(source);
           },
         ),
       ),

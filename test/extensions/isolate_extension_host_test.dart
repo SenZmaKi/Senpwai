@@ -17,7 +17,6 @@ import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/net/browser_transport/routing.dart';
 import 'package:senpwai/shared/net/request_cancellation_scope.dart';
-import 'package:senpwai/shared/source_directory/source_directory.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 
 // These tests spawn a real worker isolate running a scripted host. Each
@@ -47,7 +46,7 @@ void main() {
   Future<Object?> run(String command, [IsolateExtensionHost? target]) async =>
       (await (target ?? host).resolveSource(
         _anime(command),
-        AnimeSource.nyaa,
+        const SourceId('example/torrents'),
         const SourcePreferences(),
       )).result;
 
@@ -60,9 +59,9 @@ void main() {
   tearDown(() => host.dispose());
 
   test('round-trips calls with the latest settings snapshot', () async {
-    expect(await run('settings'), 'v1 nyaa animeheaven,nyaa');
+    expect(await run('settings'), 'v1 example/torrents');
     directoryVersion = 2;
-    expect(await run('settings'), 'v2 nyaa animeheaven,nyaa');
+    expect(await run('settings'), 'v2 example/torrents');
   });
 
   test('keeps concurrent calls independent', () async {
@@ -208,14 +207,14 @@ void main() {
 
   test('releases form-session batches, including a dead worker\'s', () async {
     expect(await run('batch'), 'ok');
-    expect(browser.opened, ['kwik.test']);
-    expect(browser.closed, ['kwik.test']);
+    expect(browser.opened, ['forms.test']);
+    expect(browser.closed, ['forms.test']);
     await expectLater(
       run('batch-leak'),
       throwsA(isA<ExtensionHostException>()),
     );
     await _eventually(() async => browser.closed.length == 2);
-    expect(browser.opened, ['kwik.test', 'kwik.test']);
+    expect(browser.opened, ['forms.test', 'forms.test']);
   });
 
   test('closing browser verification cancels the caller\'s scope', () async {
@@ -310,24 +309,13 @@ Future<void> _eventually(Future<bool> Function() condition) async {
   fail('Condition was not met in time.');
 }
 
-ExtensionWorkerSettings _settings(int version) {
-  final defaults = SourceDirectory.defaults();
-  return ExtensionWorkerSettings(
-    sourceDirectory: SourceDirectory(
-      version: version,
-      expiresAt: defaults.expiresAt,
-      animeHeaven: defaults.animeHeaven,
-      animePahe: defaults.animePahe,
-      kwik: defaults.kwik,
-      nyaa: defaults.nyaa,
-      tokyoInsider: defaults.tokyoInsider,
-    ),
-    sources: const SourcePreferences(),
-    liveSearchCacheTtl: const Duration(minutes: 1),
-    catalogueCacheTtl: const Duration(minutes: 2),
-    referenceCacheTtl: const Duration(minutes: 3),
-  );
-}
+/// The live-search TTL in minutes stands in for a settings version.
+ExtensionWorkerSettings _settings(int version) => ExtensionWorkerSettings(
+  sources: const SourcePreferences(),
+  liveSearchCacheTtl: Duration(minutes: version),
+  catalogueCacheTtl: const Duration(minutes: 2),
+  referenceCacheTtl: const Duration(minutes: 3),
+);
 
 AnilistAnime _anime(String title) => AnilistAnime(
   id: 1,
@@ -337,7 +325,7 @@ AnilistAnime _anime(String title) => AnilistAnime(
 
 DownloadRequest _request(List<int> episodes) => DownloadRequest(
   anime: _anime('Plan'),
-  source: AnimeSource.nyaa,
+  source: const SourceId('example/torrents'),
   startEpisode: episodes.first,
   endEpisode: episodes.last,
   episodeNumbers: episodes,
@@ -482,7 +470,7 @@ class _ScriptedHost extends Fake implements ExtensionHost {
   @override
   Future<SourceMatchState<Object>> resolveSource(
     AnilistAnimeBase anime,
-    AnimeSource source,
+    SourceId source,
     SourcePreferences preferences,
   ) async => SourceMatchState.matched(
     await _run(anime.title.romaji!, source, preferences),
@@ -490,15 +478,13 @@ class _ScriptedHost extends Fake implements ExtensionHost {
 
   Future<Object> _run(
     String command,
-    AnimeSource source,
+    SourceId source,
     SourcePreferences preferences,
   ) async {
     if (command.startsWith('echo:')) return command.substring(5);
     switch (command) {
       case 'settings':
-        final enabled = preferences.enabledSources.map((s) => s.name);
-        return 'v${settings!.sourceDirectory.version} ${source.name} '
-            '${enabled.join(',')}';
+        return 'v${settings!.liveSearchCacheTtl.inMinutes} ${source.value}';
       case 'worker-id':
         return workerId;
       case 'hang':
@@ -603,10 +589,10 @@ class _ScriptedHost extends Fake implements ExtensionHost {
         await browser.send(_browserRequest('/fail'));
         return 'unreachable';
       case 'batch':
-        await browser.openFormSessionBatch('kwik.test').close();
+        await browser.openFormSessionBatch('forms.test').close();
         return 'ok';
       case 'batch-leak':
-        browser.openFormSessionBatch('kwik.test');
+        browser.openFormSessionBatch('forms.test');
         await Future<void>.delayed(const Duration(milliseconds: 50));
         Isolate.current.kill(priority: Isolate.immediate);
         return Completer<Object>().future;
@@ -617,9 +603,7 @@ class _ScriptedHost extends Fake implements ExtensionHost {
   @override
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
-    Object? animeheavenMatch,
-    Object? animepaheMatch,
-    Object? tokyoinsiderMatch,
+    Object? match,
     DownloadPlanningProgressCallback? onProgress,
   }) async {
     for (var step = 1; step <= 3; step++) {

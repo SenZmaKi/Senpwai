@@ -27,7 +27,7 @@ void main() {
     await Future.wait([
       notifier.updatePreferences(1, resolution: Resolution.res720p),
       notifier.updatePreferences(1, language: Language.english),
-      notifier.updateSource(1, AnimeSource.nyaa),
+      notifier.updateSource(1, const SourceId('example/torrents')),
     ]);
     final current = container
         .read(TrackingNotifier.provider)
@@ -37,7 +37,7 @@ void main() {
     for (final item in [current, saved]) {
       expect(item.resolution, Resolution.res720p);
       expect(item.language, Language.english);
-      expect(item.preferredSource, AnimeSource.nyaa);
+      expect(item.preferredSource, const SourceId('example/torrents'));
       expect(item.completionBatchId, isNull);
     }
   });
@@ -47,7 +47,7 @@ void main() {
     addTearDown(container.dispose);
     await container
         .read(TrackingNotifier.provider.notifier)
-        .updateSource(1, AnimeSource.nyaa);
+        .updateSource(1, const SourceId('example/torrents'));
     expect(
       container
           .read(TrackingNotifier.provider)
@@ -123,12 +123,12 @@ void main() {
       settings.disable();
       prepared.complete(
         TrackingPreparedBatch(
-          source: AnimeSource.nyaa,
+          source: const SourceId('example/torrents'),
           downloadFolder: '/anime',
           batch: PreparedDownloadBatch(
             jobs: [
               const PreparedHttpDownloadJob(
-                source: AnimeSource.nyaa,
+                source: SourceId('example/torrents'),
                 animeTitle: 'Example',
                 displayTitle: 'Example - 02.mkv',
                 destinationDirectory: '/anime',
@@ -148,7 +148,7 @@ void main() {
             .trackedAnime
             .single
             .preferredSource,
-        AnimeSource.animepahe,
+        const SourceId('example/other'),
       );
       expect(
         container.read(TrackingNotifier.provider).checkInProgress,
@@ -168,7 +168,7 @@ TrackedAnime _tracked() => TrackedAnime(
   downloadFolder: '/anime',
   resolution: Resolution.res1080p,
   language: Language.japanese,
-  preferredSource: AnimeSource.animepahe,
+  preferredSource: const SourceId('example/other'),
   sourceSelectedByUser: true,
   createdAt: DateTime.utc(2026),
   updatedAt: DateTime.utc(2026),

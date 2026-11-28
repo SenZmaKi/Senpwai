@@ -1,46 +1,37 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
-import 'package:senpwai/downloads/source_resolver/nyaa.dart';
 import 'package:senpwai/settings/settings.dart';
 
-import '../support/support.dart';
+const _episodes = SourceId('example/episodes');
+const _other = SourceId('example/other');
+const _torrents = SourceId('example/torrents');
 
 void main() {
-  setUpAll(setupTestApp);
+  const matches = ResolvedSourceMatches({
+    _episodes: SourceMatchState.failed('No match', noMatch: true),
+    _other: SourceMatchState.failed('Network unavailable'),
+    _torrents: SourceMatchState.matched(true),
+  });
 
-  test('single-source checks query only the selected enabled source', () async {
-    final nyaa = _FakeNyaaResolver();
-    final resolver = DownloadSourceResolver(
-      settings: const SourcePreferences(enabledSources: {AnimeSource.nyaa}),
-      nyaaResolver: nyaa,
-    );
-    expect(
-      (await resolver.resolveSource(_anime(), AnimeSource.nyaa)).isMatched,
-      isTrue,
-    );
-    expect(nyaa.calls, 1);
-    expect(
-      (await resolver.resolveSource(_anime(), AnimeSource.animepahe)).error,
-      'Source disabled',
-    );
-    expect(nyaa.calls, 1);
+  test('installed sources follow priority, then installation order', () {
+    const preferences = SourcePreferences(priority: [_torrents, _other]);
+    expect(preferences.ordered([_episodes, _other, _torrents]), [
+      _torrents,
+      _other,
+      _episodes,
+    ]);
+    // Priority entries for sources that are not installed are ignored.
+    expect(preferences.ordered([_episodes]), [_episodes]);
   });
 
   test('enabled but unavailable locked source never falls back', () {
     const selection = SourceSelection(SourcePreferences());
-    const matches = ResolvedSourceMatches(
-      animeheavenMatch: SourceMatchState.failed('No match'),
-      animepaheMatch: SourceMatchState.failed('Network unavailable'),
-      tokyoinsiderMatch: SourceMatchState.failed('No match'),
-      nyaaMatch: SourceMatchState.matched(true),
-    );
     expect(
       selection.selectPreferredSource(
         matches: matches,
         sourceSelectedByUser: true,
-        selectedSource: AnimeSource.animepahe,
+        selectedSource: _other,
         lockSelectedSource: true,
       ),
       isNull,
@@ -49,80 +40,74 @@ void main() {
       selection.selectPreferredSource(
         matches: matches,
         sourceSelectedByUser: false,
-        selectedSource: AnimeSource.animepahe,
+        selectedSource: _other,
       ),
-      AnimeSource.nyaa,
+      _torrents,
     );
   });
 
   for (final locked in [false, true]) {
-    test('unavailable selected source: locked=$locked', () async {
-      const preferences = SourcePreferences(
-        enabledSources: {AnimeSource.nyaa},
-        priority: [AnimeSource.nyaa],
-      );
-      final resolver = DownloadSourceResolver(
-        settings: preferences,
-        nyaaResolver: _FakeNyaaResolver(),
-      );
-      const selection = SourceSelection(preferences);
-      final matches = await resolver.resolveAll(_anime());
+    test('unavailable selected source: locked=$locked', () {
+      const selection = SourceSelection(SourcePreferences());
       expect(
         selection.selectPreferredSource(
           matches: matches,
           sourceSelectedByUser: true,
-          selectedSource: AnimeSource.animepahe,
+          selectedSource: _other,
           lockSelectedSource: locked,
         ),
-        locked ? isNull : AnimeSource.nyaa,
+        locked ? isNull : _torrents,
       );
       expect(
         selection.selectPreferredSource(
           matches: matches,
           sourceSelectedByUser: true,
-          selectedSource: AnimeSource.nyaa,
+          selectedSource: _torrents,
           lockSelectedSource: true,
         ),
-        AnimeSource.nyaa,
+        _torrents,
       );
     });
   }
 
-  test('source resolver honors enabled sources and priority', () async {
-    const preferences = SourcePreferences(
-      enabledSources: {AnimeSource.nyaa},
-      priority: [AnimeSource.animepahe, AnimeSource.nyaa],
+  test('disabled sources are never selected', () {
+    const selection = SourceSelection(
+      SourcePreferences(disabledSources: {_torrents}),
     );
-    final resolver = DownloadSourceResolver(
-      settings: preferences,
-      nyaaResolver: _FakeNyaaResolver(),
+    expect(
+      selection.selectPreferredSource(
+        matches: matches,
+        sourceSelectedByUser: false,
+        selectedSource: null,
+      ),
+      isNull,
     );
-
-    final matches = await resolver.resolveAll(_anime());
-    final preferred = const SourceSelection(preferences).selectPreferredSource(
-      matches: matches,
-      sourceSelectedByUser: false,
-      selectedSource: null,
+    expect(
+      selection.selectPreferredSource(
+        matches: matches,
+        sourceSelectedByUser: true,
+        selectedSource: _torrents,
+        lockSelectedSource: true,
+      ),
+      isNull,
     );
-
-    expect(matches.animepaheMatch.isFailed, isTrue);
-    expect(preferred, AnimeSource.nyaa);
   });
-}
 
-AnilistAnime _anime() => const AnilistAnime(
-  id: 1,
-  title: AnilistTitle(romaji: 'Test'),
-  genres: [],
-);
+  test('a source that is not installed reads as not installed', () {
+    final state = matches[const SourceId('missing/source')];
+    expect(state.isFailed, isTrue);
+    expect(state.noMatch, isTrue);
+  });
 
-class _FakeNyaaResolver extends NyaaDownloadSourceResolver {
-  int calls = 0;
-  @override
-  Future<SourceMatchState<bool>> resolve(
-    AnilistAnimeBase<dynamic> anime,
-  ) async {
-    calls++;
-    return const SourceMatchState.matched(true);
-  }
+  test('preferences round-trip through JSON', () {
+    const preferences = SourcePreferences(
+      disabledSources: {_episodes},
+      priority: [_torrents, _other],
+      requestConcurrency: {_other: 3},
+    );
+    final restored = SourcePreferences.fromJson(preferences.toJson());
+    expect(restored.disabledSources, {_episodes});
+    expect(restored.priority, [_torrents, _other]);
+    expect(restored.requestConcurrency, {_other: 3});
+  });
 }

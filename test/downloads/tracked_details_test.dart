@@ -35,7 +35,7 @@ void main() {
           anilistId: 1,
           animeSnapshot: anime,
           downloadFolder: folder.path,
-          preferredSource: AnimeSource.nyaa,
+          preferredSource: const SourceId('example/torrents'),
           sourceSelectedByUser: true,
           resolution: Resolution.res720p,
           language: Language.english,
@@ -61,7 +61,7 @@ void main() {
       final initial = container.read(provider);
       expect(initial.selectedResolution, Resolution.res720p);
       expect(initial.selectedLanguage, Language.english);
-      expect(initial.selectedSource, AnimeSource.nyaa);
+      expect(initial.selectedSource, const SourceId('example/torrents'));
       expect(initial.downloadFolder, folder.path);
       // Allow location/source initialization to finish before editing.
       for (
@@ -95,7 +95,7 @@ void main() {
           .single;
       expect(retracked.resolution, Resolution.res480p);
       expect(retracked.language, Language.japanese);
-      expect(retracked.preferredSource, AnimeSource.nyaa);
+      expect(retracked.preferredSource, const SourceId('example/torrents'));
       expect(retracked.downloadFolder, folder.path);
     },
   );
@@ -106,12 +106,10 @@ class _Extensions extends Fake implements ExtensionHost {
   Future<ResolvedSourceMatches> resolveAll(
     AnilistAnimeBase anime,
     SourcePreferences preferences,
-  ) async => const ResolvedSourceMatches(
-    animeheavenMatch: SourceMatchState.failed('No match'),
-    animepaheMatch: SourceMatchState.failed('No match'),
-    tokyoinsiderMatch: SourceMatchState.failed('No match'),
-    nyaaMatch: SourceMatchState.matched(true),
-  );
+  ) async => const ResolvedSourceMatches({
+    SourceId('example/episodes'): SourceMatchState.failed('No match'),
+    SourceId('example/torrents'): SourceMatchState.matched(true),
+  });
 }
 
 class _Downloads extends DownloadManagerNotifier {

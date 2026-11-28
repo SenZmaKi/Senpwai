@@ -35,6 +35,12 @@ class ExtensionManifest {
   final List<ExtensionSourceManifest> sources;
   final List<ExtensionSetting> settings;
 
+  /// File name of a square PNG in the extension's folder.
+  final String? icon;
+
+  /// Accent colour as `0xRRGGBB`, from a `#RRGGBB` manifest value.
+  final int? color;
+
   const ExtensionManifest({
     required this.id,
     required this.name,
@@ -45,9 +51,20 @@ class ExtensionManifest {
     this.hostConcurrency = const {},
     required this.sources,
     this.settings = const [],
+    this.icon,
+    this.color,
   });
 
   static final _idPattern = RegExp(r'^[a-z0-9][a-z0-9_.-]{0,63}$');
+  static final _colorPattern = RegExp(r'^#[0-9a-fA-F]{6}$');
+
+  /// A plain file name: no folders, no `..`.
+  static final _fileNamePattern = RegExp(
+    r'^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$',
+  );
+
+  static bool isPlainFileName(String name) =>
+      _fileNamePattern.hasMatch(name) && !name.contains('..');
   static final _hostPattern = RegExp(
     r'^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$',
     caseSensitive: false,
@@ -72,8 +89,18 @@ class ExtensionManifest {
         throw FormatException('Invalid host "$host" in $id');
       }
     }
+    final icon = json['icon'] == null ? null : _string(json, 'icon');
+    if (icon != null && !isPlainFileName(icon)) {
+      throw FormatException('Invalid icon "$icon" in $id');
+    }
+    final color = json['color'] == null ? null : _string(json, 'color');
+    if (color != null && !_colorPattern.hasMatch(color)) {
+      throw FormatException('Invalid color "$color" in $id');
+    }
     final manifest = ExtensionManifest(
       id: id,
+      icon: icon,
+      color: color == null ? null : int.parse(color.substring(1), radix: 16),
       name: _string(json, 'name'),
       version: _string(json, 'version'),
       apiVersion: apiVersion,

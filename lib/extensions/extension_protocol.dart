@@ -4,12 +4,11 @@ import 'package:dio/dio.dart';
 
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
-import 'package:senpwai/shared/source_directory/source_directory.dart';
 
 // The worker is spawned in the UI isolate's group, so messages carry these
 // objects directly instead of encoding them.
@@ -28,33 +27,28 @@ class ExtensionWorkerConfig {
   });
 }
 
-/// The UI isolate owns settings and the source directory. Each call carries
-/// the current snapshot so the worker never acts on stale configuration.
+/// The UI isolate owns settings. Each call carries the current snapshot so
+/// the worker never acts on stale configuration.
 class ExtensionWorkerSettings {
-  final SourceDirectory sourceDirectory;
   final SourcePreferences sources;
   final Duration liveSearchCacheTtl;
   final Duration catalogueCacheTtl;
   final Duration referenceCacheTtl;
 
   const ExtensionWorkerSettings({
-    required this.sourceDirectory,
     required this.sources,
     required this.liveSearchCacheTtl,
     required this.catalogueCacheTtl,
     required this.referenceCacheTtl,
   });
 
-  factory ExtensionWorkerSettings.from(
-    SourceDirectory sourceDirectory,
-    AppSettings settings,
-  ) => ExtensionWorkerSettings(
-    sourceDirectory: sourceDirectory,
-    sources: settings.sources,
-    liveSearchCacheTtl: settings.storage.liveSearchCacheTtl,
-    catalogueCacheTtl: settings.storage.catalogueCacheTtl,
-    referenceCacheTtl: settings.storage.referenceCacheTtl,
-  );
+  factory ExtensionWorkerSettings.from(AppSettings settings) =>
+      ExtensionWorkerSettings(
+        sources: settings.sources,
+        liveSearchCacheTtl: settings.storage.liveSearchCacheTtl,
+        catalogueCacheTtl: settings.storage.catalogueCacheTtl,
+        referenceCacheTtl: settings.storage.referenceCacheTtl,
+      );
 }
 
 sealed class ExtensionCall<T> {
@@ -71,7 +65,7 @@ sealed class ExtensionCall<T> {
 
 final class ResolveSourceCall extends ExtensionCall<SourceMatchState<Object>> {
   final AnilistAnimeBase anime;
-  final AnimeSource source;
+  final SourceId source;
   final SourcePreferences preferences;
 
   const ResolveSourceCall(this.anime, this.source, this.preferences);
@@ -94,38 +88,25 @@ final class ResolveAllCall extends ExtensionCall<ResolvedSourceMatches> {
 
 final class PlanCall extends ExtensionCall<PreparedDownloadBatch> {
   final DownloadRequest request;
-  final Object? animeheavenMatch;
-  final Object? animepaheMatch;
-  final Object? tokyoinsiderMatch;
+  final Object? match;
 
-  const PlanCall({
-    required this.request,
-    this.animeheavenMatch,
-    this.animepaheMatch,
-    this.tokyoinsiderMatch,
-  });
+  const PlanCall({required this.request, this.match});
 
   @override
   Future<PreparedDownloadBatch> run(
     ExtensionHost host,
     DownloadPlanningProgressCallback onProgress,
-  ) => host.plan(
-    request: request,
-    animeheavenMatch: animeheavenMatch,
-    animepaheMatch: animepaheMatch,
-    tokyoinsiderMatch: tokyoinsiderMatch,
-    onProgress: onProgress,
-  );
+  ) => host.plan(request: request, match: match, onProgress: onProgress);
 }
 
-final class SearchNyaaCall
-    extends ExtensionCall<List<NyaaManualSearchCandidate>> {
+final class SearchTorrentCall
+    extends ExtensionCall<List<TorrentManualSearchCandidate>> {
   final DownloadRequest request;
   final int episodeNumber;
   final String query;
-  final NyaaManualSearchFilters filters;
+  final TorrentManualSearchFilters filters;
 
-  const SearchNyaaCall({
+  const SearchTorrentCall({
     required this.request,
     required this.episodeNumber,
     required this.query,
@@ -133,8 +114,8 @@ final class SearchNyaaCall
   });
 
   @override
-  Future<List<NyaaManualSearchCandidate>> run(ExtensionHost host, _) =>
-      host.searchNyaaManualCandidates(
+  Future<List<TorrentManualSearchCandidate>> run(ExtensionHost host, _) =>
+      host.searchTorrentManualCandidates(
         request: request,
         episodeNumber: episodeNumber,
         query: query,
@@ -142,13 +123,13 @@ final class SearchNyaaCall
       );
 }
 
-final class PlanManualNyaaCall
+final class PlanManualTorrentCall
     extends ExtensionCall<PreparedTorrentDownloadJob> {
   final DownloadRequest request;
   final int episodeNumber;
-  final NyaaManualSearchCandidate candidate;
+  final TorrentManualSearchCandidate candidate;
 
-  const PlanManualNyaaCall({
+  const PlanManualTorrentCall({
     required this.request,
     required this.episodeNumber,
     required this.candidate,
@@ -156,7 +137,7 @@ final class PlanManualNyaaCall
 
   @override
   Future<PreparedTorrentDownloadJob> run(ExtensionHost host, _) =>
-      host.planManualNyaaEpisode(
+      host.planManualTorrentEpisode(
         request: request,
         episodeNumber: episodeNumber,
         candidate: candidate,

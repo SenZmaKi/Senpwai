@@ -1,11 +1,11 @@
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/settings/settings.dart';
 
-/// Every operation that talks to a source site. The app only reaches sources
-/// through this boundary so they can run outside the UI isolate.
+/// Every operation that runs extension code. The app only reaches sources
+/// through this boundary so they run outside the UI isolate.
 abstract interface class ExtensionHost {
   static ExtensionHost? _instance;
 
@@ -17,7 +17,7 @@ abstract interface class ExtensionHost {
 
   Future<SourceMatchState<Object>> resolveSource(
     AnilistAnimeBase anime,
-    AnimeSource source,
+    SourceId source,
     SourcePreferences preferences,
   );
 
@@ -28,23 +28,21 @@ abstract interface class ExtensionHost {
 
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
-    Object? animeheavenMatch,
-    Object? animepaheMatch,
-    Object? tokyoinsiderMatch,
+    Object? match,
     DownloadPlanningProgressCallback? onProgress,
   });
 
-  Future<List<NyaaManualSearchCandidate>> searchNyaaManualCandidates({
+  Future<List<TorrentManualSearchCandidate>> searchTorrentManualCandidates({
     required DownloadRequest request,
     required int episodeNumber,
     required String query,
-    NyaaManualSearchFilters filters,
+    TorrentManualSearchFilters filters,
   });
 
-  Future<PreparedTorrentDownloadJob> planManualNyaaEpisode({
+  Future<PreparedTorrentDownloadJob> planManualTorrentEpisode({
     required DownloadRequest request,
     required int episodeNumber,
-    required NyaaManualSearchCandidate candidate,
+    required TorrentManualSearchCandidate candidate,
   });
 
   /// Re-resolves an expired direct link using the job's recovery recipe.
@@ -53,6 +51,9 @@ abstract interface class ExtensionHost {
   Future<void> clearHttpCache();
 
   Future<void> clearNetworkSession();
+
+  /// Picks up installed, updated or removed extensions.
+  Future<void> reloadExtensions();
 }
 
 class ExtensionHostException implements Exception {

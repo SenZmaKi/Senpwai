@@ -83,7 +83,9 @@ class DownloadRepository {
         final record = Map<Object?, Object?>.from(raw as Map);
         final rawItem = Map<Object?, Object?>.from(record['item'] as Map);
         DownloadQueueStatus.values.byName(rawItem['status'] as String);
-        AnimeSource.values.byName(rawItem['source'] as String);
+        if ((rawItem['source'] as String).isEmpty) {
+          throw const FormatException('Missing download source.');
+        }
         final item = DownloadRuntimeCodec.decodeItem(rawItem);
         if (item.batchId.isEmpty ||
             item.totalBytes <= 0 ||
@@ -101,10 +103,10 @@ class DownloadRepository {
           if (!['http', 'torrent'].contains(rawJob['type'])) {
             throw const FormatException('Unknown download transport.');
           }
-          AnimeSource.values.byName(rawJob['source'] as String);
           final job = DownloadRuntimeCodec.decodePreparedJob(rawJob);
           validateJob(job);
           if (job.source != item.source ||
+              (job is PreparedTorrentDownloadJob) != item.isTorrent ||
               job.totalBytes != item.totalBytes ||
               job.destinationDirectory != item.destinationDirectory) {
             throw const FormatException(
@@ -230,9 +232,6 @@ class DownloadRepository {
     }
     switch (job) {
       case PreparedHttpDownloadJob():
-        if (job.source == AnimeSource.nyaa) {
-          throw const FormatException('Invalid HTTP source.');
-        }
         final uri = Uri.tryParse(job.resolvedUrl);
         if (uri == null ||
             !['http', 'https'].contains(uri.scheme) ||
@@ -245,9 +244,6 @@ class DownloadRepository {
           throw const FormatException('Invalid HTTP download target.');
         }
       case PreparedTorrentDownloadJob():
-        if (job.source != AnimeSource.nyaa) {
-          throw const FormatException('Invalid torrent source.');
-        }
         if (job.torrentData.isEmpty ||
             job.selectedFileIndices.isEmpty ||
             job.selectedFileIndices.toSet().length !=

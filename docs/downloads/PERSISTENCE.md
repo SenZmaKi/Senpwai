@@ -45,10 +45,9 @@ reuse bytes after reconnecting. `206`, range bounds, representation identity,
 encoding and body length are checked before treating a response as valid.
 
 Expired access requests trigger a bounded refresh of the exact saved source
-selection. AnimePahe refresh uses a stable anime ID plus selected filename,
-audio and resolution. TokyoInsider refresh matches the selected variant on
-its original anime/episode page. AnimeHeaven has one episode file and validates
-its original source filename when supplied. Refresh never reruns current user
+selection: the extension that planned the job lists the same anime and
+episode again and must return the same link id, with unchanged audio and
+quality, and the probed file must keep its original name. Refresh never reruns current user
 preferences or silently picks a different release. Refreshed access may resume
 the job while restarting its bytes if representation identity is insufficient.
 

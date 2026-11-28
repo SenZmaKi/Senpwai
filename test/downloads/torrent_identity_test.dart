@@ -7,7 +7,7 @@ import 'package:senpwai/downloads/torrent_identity.dart';
 void main() {
   PreparedTorrentDownloadJob torrent(List<int> bytes) =>
       PreparedTorrentDownloadJob(
-        source: AnimeSource.nyaa,
+        source: const SourceId('example/torrents'),
         animeTitle: 'Show',
         displayTitle: 'Show',
         destinationDirectory: '/tmp/show',

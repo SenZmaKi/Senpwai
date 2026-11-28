@@ -1,155 +1,78 @@
-export 'source_resolver/animeheaven.dart' show AnimeheavenSourceMatch;
-export 'source_resolver/animepahe.dart' show AnimepaheSourceMatch;
 export 'source_resolver/shared.dart';
-export 'source_resolver/tokyoinsider.dart' show TokyoinsiderSourceMatch;
 
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/source_resolver/animeheaven.dart';
-import 'package:senpwai/downloads/source_resolver/animepahe.dart';
 import 'package:senpwai/downloads/source_resolver/extension.dart';
-import 'package:senpwai/downloads/source_resolver/nyaa.dart';
 import 'package:senpwai/downloads/source_resolver/shared.dart';
-import 'package:senpwai/downloads/source_resolver/tokyoinsider.dart';
+import 'package:senpwai/downloads/source_resolver/torrent.dart';
 import 'package:senpwai/extensions/js/extension_source.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/performance_trace.dart';
 
+/// How each installed source matched an anime. A matched episode source
+/// carries its `ExtensionAnime`; a matched torrent index carries `true`.
 class ResolvedSourceMatches {
-  final SourceMatchState<AnimeheavenSourceMatch> animeheavenMatch;
-  final SourceMatchState<AnimepaheSourceMatch> animepaheMatch;
-  final SourceMatchState<TokyoinsiderSourceMatch> tokyoinsiderMatch;
-  final SourceMatchState<bool> nyaaMatch;
+  final Map<SourceId, SourceMatchState<Object>> bySource;
 
-  const ResolvedSourceMatches({
-    required this.animeheavenMatch,
-    required this.animepaheMatch,
-    required this.tokyoinsiderMatch,
-    required this.nyaaMatch,
-  });
+  const ResolvedSourceMatches(this.bySource);
+
+  static const empty = ResolvedSourceMatches({});
+
+  SourceMatchState<Object> operator [](SourceId source) =>
+      bySource[source] ??
+      const SourceMatchState.failed('Source not installed', noMatch: true);
+
+  Iterable<SourceId> get sources => bySource.keys;
 }
 
+/// Matches anime against the installed sources. Runs in the extension worker.
 class DownloadSourceResolver {
   final SourcePreferences settings;
-  final AnimeheavenDownloadSourceResolver _animeheavenResolver;
-  final AnimepaheDownloadSourceResolver _animepaheResolver;
-  final TokyoinsiderDownloadSourceResolver _tokyoinsiderResolver;
-  final NyaaDownloadSourceResolver _nyaaResolver;
+  final List<ExtensionSourceClient> sources;
 
-  /// Built-in slots an installed extension source replaces.
-  final Map<AnimeSource, ExtensionSourceClient> extensionSources;
-
-  DownloadSourceResolver({
+  const DownloadSourceResolver({
     this.settings = const SourcePreferences(),
-    this.extensionSources = const {},
-    AnimeheavenDownloadSourceResolver? animeheavenResolver,
-    AnimepaheDownloadSourceResolver? animepaheResolver,
-    TokyoinsiderDownloadSourceResolver? tokyoinsiderResolver,
-    NyaaDownloadSourceResolver? nyaaResolver,
-  }) : _animeheavenResolver =
-           animeheavenResolver ?? AnimeheavenDownloadSourceResolver(),
-       _animepaheResolver =
-           animepaheResolver ?? AnimepaheDownloadSourceResolver(),
-       _tokyoinsiderResolver =
-           tokyoinsiderResolver ?? TokyoinsiderDownloadSourceResolver(),
-       _nyaaResolver = nyaaResolver ?? NyaaDownloadSourceResolver();
+    this.sources = const [],
+  });
 
   Future<SourceMatchState<Object>> resolveSource(
     AnilistAnimeBase anime,
-    AnimeSource source,
+    SourceId source,
   ) async {
-    if (!settings.enabledSources.contains(source)) {
+    if (!settings.isEnabled(source)) {
       return const SourceMatchState.failed('Source disabled');
     }
-    return switch (source) {
-      AnimeSource.animeheaven => await _resolveAnimeheaven(anime),
-      AnimeSource.animepahe => await _resolveAnimepahe(anime),
-      AnimeSource.tokyoinsider => await _resolveTokyoinsider(anime),
-      AnimeSource.nyaa => await _resolveNyaa(anime),
-    };
+    final client = sources
+        .where((client) => SourceId(client.key) == source)
+        .firstOrNull;
+    if (client == null) {
+      return const SourceMatchState.failed(
+        'Source not installed',
+        noMatch: true,
+      );
+    }
+    return client.source.searchesTorrents
+        ? TorrentDownloadSourceResolver(
+            source: ExtensionTorrentSearch(client),
+          ).resolve(anime)
+        : ExtensionSourceResolver(client).resolve(anime);
   }
 
-  Future<SourceMatchState<AnimeheavenSourceMatch>> _resolveAnimeheaven(
-    AnilistAnimeBase anime,
-  ) => switch (extensionSources[AnimeSource.animeheaven]) {
-    final source? => ExtensionSourceResolver(source).resolve(anime),
-    null => _animeheavenResolver.resolve(anime),
-  };
-
-  Future<SourceMatchState<bool>> _resolveNyaa(AnilistAnimeBase anime) =>
-      switch (extensionSources[AnimeSource.nyaa]) {
-        final source? => NyaaDownloadSourceResolver(
-          source: ExtensionTorrentSearch(source),
-        ).resolve(anime),
-        null => _nyaaResolver.resolve(anime),
-      };
-
-  Future<SourceMatchState<AnimepaheSourceMatch>> _resolveAnimepahe(
-    AnilistAnimeBase anime,
-  ) => switch (extensionSources[AnimeSource.animepahe]) {
-    final source? => ExtensionSourceResolver(source).resolve(anime),
-    null => _animepaheResolver.resolve(anime),
-  };
-
-  Future<SourceMatchState<TokyoinsiderSourceMatch>> _resolveTokyoinsider(
-    AnilistAnimeBase anime,
-  ) => switch (extensionSources[AnimeSource.tokyoinsider]) {
-    final source? => ExtensionSourceResolver(source).resolve(anime),
-    null => _tokyoinsiderResolver.resolve(anime),
-  };
-
+  /// Every installed source, disabled ones included as failed.
   Future<ResolvedSourceMatches> resolveAll(AnilistAnimeBase anime) async {
-    final results = await Future.wait<dynamic>([
-      settings.enabledSources.contains(AnimeSource.animeheaven)
-          ? traceAsync(
-              'anime_sources.animeheaven',
-              () => _resolveAnimeheaven(anime),
-              arguments: {'anilistId': anime.id},
-            )
-          : Future.value(
-              const SourceMatchState<AnimeheavenSourceMatch>.failed(
-                'Source disabled',
-              ),
-            ),
-      settings.enabledSources.contains(AnimeSource.animepahe)
-          ? traceAsync(
-              'anime_sources.animepahe',
-              () => _resolveAnimepahe(anime),
-              arguments: {'anilistId': anime.id},
-            )
-          : Future.value(
-              const SourceMatchState<AnimepaheSourceMatch>.failed(
-                'Source disabled',
-              ),
-            ),
-      settings.enabledSources.contains(AnimeSource.tokyoinsider)
-          ? traceAsync(
-              'anime_sources.tokyoinsider',
-              () => _resolveTokyoinsider(anime),
-              arguments: {'anilistId': anime.id},
-            )
-          : Future.value(
-              const SourceMatchState<TokyoinsiderSourceMatch>.failed(
-                'Source disabled',
-              ),
-            ),
-      settings.enabledSources.contains(AnimeSource.nyaa)
-          ? traceAsync(
-              'anime_sources.nyaa',
-              () => _resolveNyaa(anime),
-              arguments: {'anilistId': anime.id},
-            )
-          : Future.value(
-              const SourceMatchState<bool>.failed('Source disabled'),
-            ),
+    final ids = [for (final client in sources) SourceId(client.key)];
+    final states = await Future.wait([
+      for (final id in ids)
+        traceAsync(
+          'anime_sources.resolve',
+          () => resolveSource(anime, id),
+          arguments: {'anilistId': anime.id, 'source': id.value},
+        ),
     ]);
-    return ResolvedSourceMatches(
-      animeheavenMatch: results[0] as SourceMatchState<AnimeheavenSourceMatch>,
-      animepaheMatch: results[1] as SourceMatchState<AnimepaheSourceMatch>,
-      tokyoinsiderMatch:
-          results[2] as SourceMatchState<TokyoinsiderSourceMatch>,
-      nyaaMatch: results[3] as SourceMatchState<bool>,
-    );
+    return ResolvedSourceMatches({
+      for (var index = 0; index < ids.length; index++)
+        ids[index]: states[index],
+    });
   }
 }
 
@@ -160,15 +83,15 @@ class SourceSelection {
 
   const SourceSelection(this.settings);
 
-  AnimeSource? selectPreferredSource({
+  SourceId? selectPreferredSource({
     required ResolvedSourceMatches matches,
     required bool sourceSelectedByUser,
-    required AnimeSource? selectedSource,
+    required SourceId? selectedSource,
     bool lockSelectedSource = false,
   }) {
     if (lockSelectedSource) {
       return selectedSource != null &&
-              settings.enabledSources.contains(selectedSource) &&
+              settings.isEnabled(selectedSource) &&
               isSourceAvailable(matches, selectedSource)
           ? selectedSource
           : null;
@@ -178,20 +101,14 @@ class SourceSelection {
         isSourceAvailable(matches, selectedSource)) {
       return selectedSource;
     }
-    for (final source in settings.priority) {
-      if (settings.enabledSources.contains(source) &&
-          isSourceAvailable(matches, source)) {
+    for (final source in settings.ordered(matches.sources)) {
+      if (settings.isEnabled(source) && isSourceAvailable(matches, source)) {
         return source;
       }
     }
     return null;
   }
 
-  bool isSourceAvailable(ResolvedSourceMatches matches, AnimeSource source) =>
-      switch (source) {
-        AnimeSource.animeheaven => matches.animeheavenMatch.isMatched,
-        AnimeSource.animepahe => matches.animepaheMatch.isMatched,
-        AnimeSource.tokyoinsider => matches.tokyoinsiderMatch.isMatched,
-        AnimeSource.nyaa => matches.nyaaMatch.isMatched,
-      };
+  bool isSourceAvailable(ResolvedSourceMatches matches, SourceId source) =>
+      matches[source].isMatched;
 }

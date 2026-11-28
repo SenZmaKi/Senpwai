@@ -614,7 +614,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
     final specs = [
       _MockBatchSpec(
         title: 'Mock batch A · failing item',
-        source: AnimeSource.animepahe,
+        source: const SourceId('mock/http'),
         items: [
           _MockItemSpec('A-01 · clean progress', 160 * 1024 * 1024),
           _MockItemSpec(
@@ -629,7 +629,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
       ),
       _MockBatchSpec(
         title: 'Mock batch B · queued behind failure',
-        source: AnimeSource.nyaa,
+        source: const SourceId('mock/torrent'),
         items: [
           _MockItemSpec('B-01 · torrent sample', 260 * 1024 * 1024),
           _MockItemSpec('B-02 · torrent sample', 210 * 1024 * 1024),
@@ -637,7 +637,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
       ),
       _MockBatchSpec(
         title: 'Mock batch C · final queued batch',
-        source: AnimeSource.tokyoinsider,
+        source: const SourceId('mock/http'),
         items: [
           _MockItemSpec('C-01 · final queue check', 120 * 1024 * 1024),
           _MockItemSpec('C-02 · final queue check', 150 * 1024 * 1024),
@@ -666,6 +666,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
             bytesPerSecond: 0,
             createdAt: createdAt,
             filePaths: ['/mock/downloads/${itemSpec.title}.mkv'],
+            isTorrent: batchSpec.source == const SourceId('mock/torrent'),
           ),
         );
         _pendingStarters[id] = () =>
@@ -933,6 +934,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
             bytesPerSecond: 0,
             createdAt: DateTime.now(),
             filePaths: job.selectedFilePaths,
+            isTorrent: true,
             torrentFiles: _torrentFileProgress(
               activeDownload,
               List<int>.filled(torrentFiles.length, 0),
@@ -971,6 +973,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
             bytesPerSecond: 0,
             createdAt: DateTime.now(),
             filePaths: job.selectedFilePaths,
+            isTorrent: true,
             errorTitle: 'Torrent failed',
             errorDescription: 'Failed to start ${job.displayTitle}.',
             errorCopyPayload: _formatErrorForCopy(error, stackTrace),
@@ -1872,7 +1875,7 @@ class _ActiveMockDownload {
 
 class _MockBatchSpec {
   final String title;
-  final AnimeSource source;
+  final SourceId source;
   final List<_MockItemSpec> items;
 
   const _MockBatchSpec({

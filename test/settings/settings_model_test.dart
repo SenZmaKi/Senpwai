@@ -15,16 +15,9 @@ void main() {
       expect(settings.content.showAdultContent, isFalse);
       expect(settings.content.defaultResolution, Resolution.res1080p);
       expect(settings.content.defaultAudioLanguage, Language.japanese);
-      expect(settings.sources.enabledSources, {
-        AnimeSource.animeheaven,
-        AnimeSource.nyaa,
-      });
-      expect(settings.sources.priority, [
-        AnimeSource.animeheaven,
-        AnimeSource.nyaa,
-        AnimeSource.animepahe,
-        AnimeSource.tokyoinsider,
-      ]);
+      // No sources ship with the app; installed ones start enabled.
+      expect(settings.sources.disabledSources, isEmpty);
+      expect(settings.sources.priority, isEmpty);
       expect(settings.storage.imageCacheMaxBytes, 50 * 1024 * 1024);
       expect(settings.anilist.trackerCheckIntervalHours, 1);
       expect(settings.notifications.enabled, isTrue);
@@ -44,8 +37,8 @@ void main() {
           defaultResolution: Resolution.res720p,
         ),
         sources: const SourcePreferences(
-          enabledSources: {AnimeSource.nyaa},
-          priority: [AnimeSource.nyaa, AnimeSource.animepahe],
+          disabledSources: {SourceId('example/episodes')},
+          priority: [SourceId('example/torrents'), SourceId('example/other')],
         ),
         notifications: const NotificationPreferences(
           enabled: false,
@@ -63,8 +56,13 @@ void main() {
       expect(decoded.content.titleLanguage, TitleLanguagePreference.native);
       expect(decoded.content.showAdultContent, isTrue);
       expect(decoded.content.defaultResolution, Resolution.res720p);
-      expect(decoded.sources.enabledSources, {AnimeSource.nyaa});
-      expect(decoded.sources.priority.first, AnimeSource.nyaa);
+      expect(decoded.sources.disabledSources, {
+        const SourceId('example/episodes'),
+      });
+      expect(
+        decoded.sources.priority.first,
+        const SourceId('example/torrents'),
+      );
       expect(decoded.notifications.enabled, isFalse);
       expect(decoded.notifications.permissionDenied, isTrue);
       expect(decoded.notifications.showWindowsProgressNotification, isTrue);

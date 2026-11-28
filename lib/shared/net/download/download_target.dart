@@ -89,7 +89,7 @@ extension _DownloadTarget on Download {
         options: Options(
           headers: {
             ...params.headers,
-            // Match the planning probe: 0-0 returns the full file on AnimeHeaven.
+            // Match the planning probe: some servers answer 0-0 with the full file.
             'Range': 'bytes=0-1',
             'Accept-Encoding': 'identity',
           },

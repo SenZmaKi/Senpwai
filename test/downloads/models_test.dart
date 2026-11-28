@@ -57,7 +57,7 @@ void main() {
     test('paused complete torrents remain in the seeding phase', () {
       expect(
         _item(
-          source: AnimeSource.nyaa,
+          source: const SourceId('example/torrents'),
           status: DownloadQueueStatus.paused,
           totalBytes: 100,
           downloadedBytes: 100,
@@ -66,7 +66,7 @@ void main() {
       );
       expect(
         _item(
-          source: AnimeSource.animepahe,
+          source: const SourceId('example/other'),
           status: DownloadQueueStatus.paused,
           totalBytes: 100,
           downloadedBytes: 100,
@@ -165,7 +165,7 @@ DownloadRequest _request({
     title: AnilistTitle(romaji: 'Frieren'),
     genres: [],
   ),
-  source: AnimeSource.animepahe,
+  source: const SourceId('example/other'),
   startEpisode: startEpisode,
   endEpisode: endEpisode,
   episodeNumbers: episodeNumbers,
@@ -176,7 +176,7 @@ DownloadRequest _request({
 );
 
 DownloadQueueItem _item({
-  AnimeSource source = AnimeSource.nyaa,
+  SourceId source = const SourceId('example/torrents'),
   DownloadQueueStatus status = DownloadQueueStatus.downloading,
   int totalBytes = 100,
   int downloadedBytes = 50,
@@ -187,6 +187,7 @@ DownloadQueueItem _item({
   id: 'item',
   batchId: 'batch',
   source: source,
+  isTorrent: source == const SourceId('example/torrents'),
   animeTitle: 'Frieren',
   displayTitle: 'Frieren E01',
   destinationDirectory: '/anime',

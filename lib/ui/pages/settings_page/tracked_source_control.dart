@@ -3,28 +3,28 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/extensions/source_catalog.dart';
 import 'package:senpwai/tracking/models.dart';
+import 'package:senpwai/ui/components/source_icon.dart';
 import 'package:senpwai/ui/components/toast.dart';
-import 'package:senpwai/ui/pages/anime_page/anime_source_ui.dart';
 
 class TrackedSourceControl extends StatefulWidget {
   final TrackedAnime tracked;
   final double sourceWidth;
-  final Set<AnimeSource> enabledSources;
+
+  /// Installed sources in preference order.
+  final List<SourceInfo> sources;
+  final Set<SourceId> disabledSources;
   final List<Widget> trailing;
-  final Future<void> Function(AnimeSource?) onChanged;
-  final Future<SourceMatchState<Object>> Function(AnimeSource) checkSource;
+  final Future<void> Function(SourceId?) onChanged;
+  final Future<SourceMatchState<Object>> Function(SourceId) checkSource;
 
   const TrackedSourceControl({
     super.key,
     required this.tracked,
     this.sourceWidth = 180,
-    this.enabledSources = const {
-      AnimeSource.animeheaven,
-      AnimeSource.animepahe,
-      AnimeSource.tokyoinsider,
-      AnimeSource.nyaa,
-    },
+    this.sources = const [],
+    this.disabledSources = const {},
     this.trailing = const [],
     required this.onChanged,
     required this.checkSource,
@@ -36,8 +36,8 @@ class TrackedSourceControl extends StatefulWidget {
 
 class _TrackedSourceControlState extends State<TrackedSourceControl> {
   int _generation = 0;
-  AnimeSource? _pending;
-  AnimeSource? _retry;
+  SourceId? _pending;
+  SourceId? _retry;
   String? _message;
   bool _saving = false;
   bool _failed = false;
@@ -59,20 +59,12 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
     }
   }
 
-  Future<void> _select(AnimeSource? source) async {
-    final audioError = sourceAudioSelectionError(
-      source,
-      widget.tracked.language,
-    );
-    if (audioError != null) {
-      _showAudioError(audioError);
-      return;
-    }
+  Future<void> _select(SourceId? source) async {
     final generation = ++_generation;
     setState(() {
       _pending = source;
       _retry = null;
-      _message = source == null ? null : 'Checking ${source.label}…';
+      _message = source == null ? null : 'Checking ${_name(source)}…';
       _failed = false;
     });
     try {
@@ -81,11 +73,11 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
             .checkSource(source)
             .timeout(const Duration(seconds: 30));
         if (!mounted || generation != _generation) return;
-        if (!widget.enabledSources.contains(source)) {
+        if (widget.disabledSources.contains(source)) {
           setState(() {
             _pending = null;
             _failed = true;
-            _message = '${source.label} is disabled';
+            _message = '${_name(source)} is disabled';
           });
           return;
         }
@@ -95,10 +87,10 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
             _retry = result.error == 'Source disabled' ? null : source;
             _failed = true;
             _message = result.noMatch
-                ? 'Not found on ${source.label}'
+                ? 'Not found on ${_name(source)}'
                 : result.error == 'Source disabled'
-                ? '${source.label} is disabled'
-                : 'Couldn’t check ${source.label}';
+                ? '${_name(source)} is disabled'
+                : 'Couldn’t check ${_name(source)}';
           });
           return;
         }
@@ -110,7 +102,7 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
       setState(() {
         _pending = null;
         _saving = false;
-        _message = source == null ? null : 'Found · locked to ${source.label}';
+        _message = source == null ? null : 'Found · locked to ${_name(source)}';
       });
     } on DownloadUserError catch (error) {
       if (!mounted || generation != _generation) return;
@@ -130,10 +122,18 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
         _retry = source;
         _message = wasSaving
             ? 'Couldn’t save source'
-            : 'Couldn’t check ${source?.label ?? 'source'}';
+            : 'Couldn’t check ${source == null ? 'source' : _name(source)}';
       });
     }
   }
+
+  SourceInfo? _info(SourceId id) =>
+      widget.sources.where((source) => source.id == id).firstOrNull;
+
+  bool _selectable(SourceId id) =>
+      _info(id) != null && !widget.disabledSources.contains(id);
+
+  String _name(SourceId id) => _info(id)?.name ?? id.value;
 
   void _showAudioError(DownloadUserError error) {
     AppToast.showError(
@@ -149,8 +149,15 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
     final source = widget.tracked.sourceSelectedByUser
         ? widget.tracked.preferredSource
         : null;
-    final accent = source?.color ?? theme.colorScheme.outline;
-    final options = [null, ...AnimeSource.values];
+    final accent = source == null
+        ? theme.colorScheme.outline
+        : _info(source).accent(theme);
+    final options = <SourceId?>[
+      null,
+      ...widget.sources.map((source) => source.id),
+      // A locked source that was uninstalled still shows as selected.
+      if (source != null && !widget.sources.any((s) => s.id == source)) source,
+    ];
     final control = Semantics(
       label: 'Tracking source',
       child: MouseRegion(
@@ -173,29 +180,30 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: source?.name ?? 'automatic',
+              value: source?.value ?? 'automatic',
               isExpanded: true,
               isDense: true,
               borderRadius: BorderRadius.circular(10),
               dropdownColor: theme.colorScheme.surfaceContainerHigh,
               selectedItemBuilder: (_) => [
                 for (final option in options)
-                  _SourceLabel(source: option, selected: true),
+                  _SourceLabel(
+                    id: option,
+                    source: option == null ? null : _info(option),
+                    selected: true,
+                  ),
               ],
               items: [
                 for (final option in options)
                   DropdownMenuItem(
-                    value: option?.name ?? 'automatic',
-                    enabled:
-                        option == null ||
-                        widget.enabledSources.contains(option),
+                    value: option?.value ?? 'automatic',
+                    enabled: option == null || _selectable(option),
                     child: Opacity(
-                      opacity:
-                          option == null ||
-                              widget.enabledSources.contains(option)
-                          ? 1
-                          : 0.35,
-                      child: _SourceLabel(source: option),
+                      opacity: option == null || _selectable(option) ? 1 : 0.35,
+                      child: _SourceLabel(
+                        id: option,
+                        source: option == null ? null : _info(option),
+                      ),
                     ),
                   ),
               ],
@@ -204,11 +212,7 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
                   : (value) {
                       if (value == null) return;
                       unawaited(
-                        _select(
-                          value == 'automatic'
-                              ? null
-                              : AnimeSource.values.byName(value),
-                        ),
+                        _select(value == 'automatic' ? null : SourceId(value)),
                       );
                     },
             ),
@@ -270,34 +274,29 @@ class _TrackedSourceControlState extends State<TrackedSourceControl> {
 }
 
 class _SourceLabel extends StatelessWidget {
-  final AnimeSource? source;
+  /// Null for automatic selection.
+  final SourceId? id;
+
+  /// Null when [id] is no longer installed.
+  final SourceInfo? source;
   final bool selected;
 
-  const _SourceLabel({required this.source, this.selected = false});
+  const _SourceLabel({required this.id, this.source, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = selected ? source?.color : null;
+    final color = selected && id != null ? source.accent(theme) : null;
     return Row(
       children: [
-        if (source case final source?)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: Image.asset(
-              source.iconAsset,
-              width: 16,
-              height: 16,
-              errorBuilder: (_, _, _) =>
-                  Icon(Icons.public, size: 16, color: source.color),
-            ),
-          )
+        if (id != null)
+          SourceIcon(source: source)
         else
           Icon(Icons.swap_horiz, size: 16, color: theme.colorScheme.onSurface),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            source?.label ?? 'Auto',
+            id == null ? 'Auto' : (source?.name ?? id!.value),
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: selected ? FontWeight.w700 : null,
@@ -305,7 +304,7 @@ class _SourceLabel extends StatelessWidget {
             ),
           ),
         ),
-        if (selected && source != null) ...[
+        if (selected && id != null) ...[
           const SizedBox(width: 4),
           Icon(Icons.lock_outline, size: 12, color: color),
         ],

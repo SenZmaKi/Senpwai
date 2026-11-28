@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:senpwai/ui/components/source_icon.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/ui/pages/downloads_page/download_batch_snapshot.dart';
 import 'package:senpwai/ui/pages/downloads_page/download_formatters.dart';

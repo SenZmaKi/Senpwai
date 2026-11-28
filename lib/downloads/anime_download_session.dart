@@ -11,7 +11,7 @@ import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
 import 'package:senpwai/downloads/filler_episodes.dart';
 import 'package:senpwai/downloads/manager.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/downloads/target_path_planner.dart';
@@ -61,11 +61,10 @@ extension DownloadSubmissionStageExtension on DownloadSubmissionStage {
 @immutable
 class AnimeDownloadSessionState {
   final AnilistAnimeBase anime;
-  final SourceMatchState<AnimeheavenSourceMatch> animeheavenMatch;
-  final SourceMatchState<AnimepaheSourceMatch> animepaheMatch;
-  final SourceMatchState<TokyoinsiderSourceMatch> tokyoinsiderMatch;
-  final SourceMatchState<bool> nyaaMatch;
-  final AnimeSource? selectedSource;
+
+  /// Null while the installed sources are still being matched.
+  final ResolvedSourceMatches? matches;
+  final SourceId? selectedSource;
   final Resolution selectedResolution;
   final Language selectedLanguage;
   final bool skipFillers;
@@ -85,10 +84,7 @@ class AnimeDownloadSessionState {
 
   const AnimeDownloadSessionState({
     required this.anime,
-    this.animeheavenMatch = const SourceMatchState.loading(),
-    this.animepaheMatch = const SourceMatchState.loading(),
-    this.tokyoinsiderMatch = const SourceMatchState.loading(),
-    this.nyaaMatch = const SourceMatchState.loading(),
+    this.matches,
     this.selectedSource,
     this.selectedResolution = Resolution.res1080p,
     this.selectedLanguage = Language.japanese,
@@ -114,11 +110,7 @@ class AnimeDownloadSessionState {
 
   bool get hasAvailableEpisodes => availableEpisodes > 0;
 
-  bool get allSourcesResolved =>
-      !animeheavenMatch.isLoading &&
-      !animepaheMatch.isLoading &&
-      !tokyoinsiderMatch.isLoading &&
-      !nyaaMatch.isLoading;
+  bool get allSourcesResolved => matches != null;
 
   bool get isSubmittingDownload =>
       submissionStage != DownloadSubmissionStage.idle;
@@ -137,26 +129,15 @@ class AnimeDownloadSessionState {
     return hasAvailableEpisodes ? 'Download' : 'No aired episodes yet';
   }
 
-  bool isSourceAvailable(AnimeSource source) => switch (source) {
-    AnimeSource.animeheaven => animeheavenMatch.isMatched,
-    AnimeSource.animepahe => animepaheMatch.isMatched,
-    AnimeSource.tokyoinsider => tokyoinsiderMatch.isMatched,
-    AnimeSource.nyaa => nyaaMatch.isMatched,
-  };
+  bool isSourceAvailable(SourceId source) =>
+      matches?[source].isMatched ?? false;
 
-  SourceMatchStatus sourceStatus(AnimeSource source) => switch (source) {
-    AnimeSource.animeheaven => animeheavenMatch.status,
-    AnimeSource.animepahe => animepaheMatch.status,
-    AnimeSource.tokyoinsider => tokyoinsiderMatch.status,
-    AnimeSource.nyaa => nyaaMatch.status,
-  };
+  SourceMatchStatus sourceStatus(SourceId source) =>
+      matches?[source].status ?? SourceMatchStatus.loading;
 
   AnimeDownloadSessionState copyWith({
-    SourceMatchState<AnimeheavenSourceMatch>? animeheavenMatch,
-    SourceMatchState<AnimepaheSourceMatch>? animepaheMatch,
-    SourceMatchState<TokyoinsiderSourceMatch>? tokyoinsiderMatch,
-    SourceMatchState<bool>? nyaaMatch,
-    AnimeSource? selectedSource,
+    ResolvedSourceMatches? matches,
+    SourceId? selectedSource,
     Resolution? selectedResolution,
     Language? selectedLanguage,
     bool? skipFillers,
@@ -178,10 +159,7 @@ class AnimeDownloadSessionState {
   }) {
     return AnimeDownloadSessionState(
       anime: anime,
-      animeheavenMatch: animeheavenMatch ?? this.animeheavenMatch,
-      animepaheMatch: animepaheMatch ?? this.animepaheMatch,
-      tokyoinsiderMatch: tokyoinsiderMatch ?? this.tokyoinsiderMatch,
-      nyaaMatch: nyaaMatch ?? this.nyaaMatch,
+      matches: matches ?? this.matches,
       selectedSource: clearSource
           ? null
           : (selectedSource ?? this.selectedSource),
@@ -545,17 +523,14 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
         state.selectedSource != null &&
         selection.isSourceAvailable(matches, state.selectedSource!);
     state = state.copyWith(
-      animeheavenMatch: matches.animeheavenMatch,
-      animepaheMatch: matches.animepaheMatch,
-      tokyoinsiderMatch: matches.tokyoinsiderMatch,
-      nyaaMatch: matches.nyaaMatch,
+      matches: matches,
       selectedSource: preferredSource,
       sourceSelectedByUser: shouldPreserveUserSelection,
       clearSource: preferredSource == null,
     );
   }
 
-  void selectSource(AnimeSource source) {
+  void selectSource(SourceId source) {
     if (!state.isSourceAvailable(source)) return;
     state = state.copyWith(selectedSource: source, sourceSelectedByUser: true);
   }
@@ -790,9 +765,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
             .content
             .allowQualityFallback,
       ),
-      animeheavenMatch: state.animeheavenMatch.result?.result,
-      animepaheMatch: state.animepaheMatch.result?.result,
-      tokyoinsiderMatch: state.tokyoinsiderMatch.result?.result,
+      match: state.matches?[source].result,
       onProgress: (progress) {
         if (!ref.mounted || cancelToken.isCancelled) return;
         state = state.copyWith(planningProgress: progress);
@@ -814,31 +787,31 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
         .enqueueBatch(batch);
   }
 
-  Future<List<NyaaManualSearchCandidate>> searchNyaaManualCandidates({
+  Future<List<TorrentManualSearchCandidate>> searchTorrentManualCandidates({
     required int episodeNumber,
     required String query,
-    NyaaManualSearchFilters filters = const NyaaManualSearchFilters(),
+    TorrentManualSearchFilters filters = const TorrentManualSearchFilters(),
   }) async {
-    return _extensionHost.searchNyaaManualCandidates(
-      request: _buildNyaaDownloadRequest(),
+    return _extensionHost.searchTorrentManualCandidates(
+      request: _buildTorrentDownloadRequest(),
       episodeNumber: episodeNumber,
       query: query,
       filters: filters,
     );
   }
 
-  Future<PreparedTorrentDownloadJob> planManualNyaaEpisode({
+  Future<PreparedTorrentDownloadJob> planManualTorrentEpisode({
     required int episodeNumber,
-    required NyaaManualSearchCandidate candidate,
+    required TorrentManualSearchCandidate candidate,
   }) async {
-    return _extensionHost.planManualNyaaEpisode(
-      request: _buildNyaaDownloadRequest(),
+    return _extensionHost.planManualTorrentEpisode(
+      request: _buildTorrentDownloadRequest(),
       episodeNumber: episodeNumber,
       candidate: candidate,
     );
   }
 
-  DownloadRequest _buildNyaaDownloadRequest() {
+  DownloadRequest _buildTorrentDownloadRequest() {
     final folder = state.downloadFolder;
     if (folder == null || folder.trim().isEmpty) {
       throw const DownloadUserError(
@@ -846,9 +819,16 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
         description: 'Choose a download folder before continuing.',
       );
     }
+    final source = state.selectedSource;
+    if (source == null) {
+      throw const DownloadUserError(
+        title: 'No source selected',
+        description: 'Choose a torrent source before continuing.',
+      );
+    }
     return DownloadRequest(
       anime: state.anime,
-      source: AnimeSource.nyaa,
+      source: source,
       startEpisode: state.startEpisode,
       endEpisode: state.endEpisode,
       downloadFolder: folder,

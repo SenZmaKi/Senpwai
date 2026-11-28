@@ -26,7 +26,7 @@ class DownloadRuntimeCodec {
   static Map<String, Object?> encodeItem(DownloadQueueItem item) => {
     'id': item.id,
     'batchId': item.batchId,
-    'source': item.source.name,
+    'source': item.source.value,
     'animeTitle': item.animeTitle,
     'displayTitle': item.displayTitle,
     'destinationDirectory': item.destinationDirectory,
@@ -44,13 +44,14 @@ class DownloadRuntimeCodec {
         : encodeTorrentStats(item.torrentStats!),
     'torrentFiles': item.torrentFiles.map(encodeTorrentFile).toList(),
     'seedingTargetReached': item.seedingTargetReached,
+    'isTorrent': item.isTorrent,
   };
 
   static DownloadQueueItem decodeItem(Map<Object?, Object?> map) {
     return DownloadQueueItem(
       id: _string(map['id']),
       batchId: _string(map['batchId']),
-      source: _enumValue(AnimeSource.values, map['source'], AnimeSource.nyaa),
+      source: SourceId(_string(map['source'])),
       animeTitle: _string(map['animeTitle']),
       displayTitle: _string(map['displayTitle']),
       destinationDirectory: _string(map['destinationDirectory']),
@@ -74,13 +75,14 @@ class DownloadRuntimeCodec {
         map['torrentFiles'],
       ).map((file) => decodeTorrentFile(_map(file))).toList(),
       seedingTargetReached: map['seedingTargetReached'] == true,
+      isTorrent: map['isTorrent'] == true,
     );
   }
 
   static Map<String, Object?> encodeBatchQueue(DownloadBatchQueue batch) => {
     'id': batch.id,
     'title': batch.title,
-    'source': batch.source.name,
+    'source': batch.source.value,
     'createdAt': batch.createdAt.toIso8601String(),
     'itemIds': batch.itemIds,
   };
@@ -89,7 +91,7 @@ class DownloadRuntimeCodec {
     return DownloadBatchQueue(
       id: _string(map['id']),
       title: _string(map['title']),
-      source: _enumValue(AnimeSource.values, map['source'], AnimeSource.nyaa),
+      source: SourceId(_string(map['source'])),
       createdAt: DateTime.tryParse(_string(map['createdAt'])) ?? DateTime.now(),
       itemIds: _stringList(map['itemIds']),
     );
@@ -155,7 +157,7 @@ class DownloadRuntimeCodec {
 
   static Map<String, Object?> encodePreparedJob(PreparedDownloadJob job) {
     final base = <String, Object?>{
-      'source': job.source.name,
+      'source': job.source.value,
       'animeTitle': job.animeTitle,
       'displayTitle': job.displayTitle,
       'destinationDirectory': job.destinationDirectory,
@@ -187,11 +189,7 @@ class DownloadRuntimeCodec {
   }
 
   static PreparedDownloadJob decodePreparedJob(Map<Object?, Object?> map) {
-    final source = _enumValue(
-      AnimeSource.values,
-      map['source'],
-      AnimeSource.nyaa,
-    );
+    final source = SourceId(_string(map['source']));
     final type = _string(map['type']);
     if (type == 'http') {
       return PreparedHttpDownloadJob(

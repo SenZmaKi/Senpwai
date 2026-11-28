@@ -11,7 +11,7 @@ import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/shared/persistence/app_image_cache.dart';
 import 'package:senpwai/shared/persistence/app_paths.dart';
 import 'package:senpwai/shared/persistence/secure_token_store.dart';
-import 'package:senpwai/shared/source_directory/source_directory.dart';
+import 'package:senpwai/extensions/source_catalog.dart';
 import 'package:senpwai/shared/persistence/window_state_repository.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/tracking/repository.dart';
@@ -24,6 +24,10 @@ class AppPersistence {
   static List<TrackedAnime>? _trackedAnime;
   static SecureTokenStore? _secureTokenStore;
   static WindowStateRepository? _windowStateRepository;
+
+  /// The installed sources. Replaced after every install, update or
+  /// uninstall.
+  static SourceCatalog sources = SourceCatalog.empty;
 
   AppPersistence._();
 
@@ -164,9 +168,8 @@ class AppPersistence {
     BrowserTransportService.instance.updateIdleTimeout(
       settings.sources.browserTransportIdleTimeout,
     );
-    await SourceDirectory.initialize(paths: initializedPaths);
-    _reconcileBrowserOrigins(SourceDirectory.instance);
-    SourceDirectory.changes.listen(_reconcileBrowserOrigins);
+    sources = await SourceCatalog.load(initializedPaths.extensionsDirectory);
+    BrowserTransportService.instance.reconcileOrigins(sources.browserOrigins);
     ExtensionHost.instance = IsolateExtensionHost(
       config: ExtensionWorkerConfig(
         appDataRootPath: initializedPaths.rootDirectory.path,
@@ -175,20 +178,19 @@ class AppPersistence {
       browserTransport: BrowserTransportService.instance,
       onOffline: (error) =>
           GlobalDio.connectivityInterceptor?.reportOfflineNetworkError(error),
-      readSettings: () async {
-        await SourceDirectory.waitForRefresh();
-        return ExtensionWorkerSettings.from(
-          SourceDirectory.instance,
-          AppPersistence.settings,
-        );
-      },
+      readSettings: () async =>
+          ExtensionWorkerSettings.from(AppPersistence.settings),
     );
   }
 
-  static void _reconcileBrowserOrigins(SourceDirectory directory) =>
-      BrowserTransportService.instance.reconcileOrigins(
-        directory.browserOrigins,
-      );
+  /// Rereads the installed extensions and restarts the worker that runs
+  /// them.
+  static Future<SourceCatalog> reloadSources() async {
+    sources = await SourceCatalog.load(paths.extensionsDirectory);
+    BrowserTransportService.instance.reconcileOrigins(sources.browserOrigins);
+    await ExtensionHost.instance.reloadExtensions();
+    return sources;
+  }
 
   static Future<void> clearNetworkSession() async {
     await Future.wait([

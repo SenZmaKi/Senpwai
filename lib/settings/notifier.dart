@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/settings/models.dart';
 import 'package:senpwai/tracking/notifier.dart';
 import 'package:senpwai/shared/net/download/download_config.dart';
@@ -337,16 +337,30 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
-  Future<void> setEnabledSources(Set<AnimeSource> sources) {
-    if (sources.isEmpty) return Future.value();
+  Future<void> setSourceEnabled(SourceId source, bool enabled) {
+    final disabled = {...state.sources.disabledSources};
+    enabled ? disabled.remove(source) : disabled.add(source);
     return _commit(
-      state.copyWith(sources: state.sources.copyWith(enabledSources: sources)),
+      state.copyWith(
+        sources: state.sources.copyWith(disabledSources: disabled),
+      ),
     );
   }
 
-  Future<void> setSourcePriority(List<AnimeSource> priority) {
+  Future<void> setSourcePriority(List<SourceId> priority) {
     return _commit(
       state.copyWith(sources: state.sources.copyWith(priority: priority)),
+    );
+  }
+
+  /// [value] null restores the limits [source]'s extension declares.
+  Future<void> setSourceRequestConcurrency(SourceId source, int? value) {
+    final limits = {...state.sources.requestConcurrency};
+    value == null ? limits.remove(source) : limits[source] = value;
+    return _commit(
+      state.copyWith(
+        sources: state.sources.copyWith(requestConcurrency: limits),
+      ),
     );
   }
 
@@ -360,66 +374,28 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
-  Future<void> setAnimeHeavenRequestConcurrency(int value) {
+  Future<void> setTorrentDefaultFilters(TorrentManualSearchFilters filters) {
     return _commit(
       state.copyWith(
-        sources: state.sources.copyWith(animeHeavenRequestConcurrency: value),
+        sources: state.sources.copyWith(torrentDefaultFilters: filters),
       ),
     );
   }
 
-  Future<void> setAnimePaheRequestConcurrency(int value) {
+  Future<void> setSkipTorrentReviewWhenUnambiguous(bool value) {
     return _commit(
       state.copyWith(
-        sources: state.sources.copyWith(animePaheRequestConcurrency: value),
+        sources: state.sources.copyWith(
+          skipTorrentReviewWhenUnambiguous: value,
+        ),
       ),
     );
   }
 
-  Future<void> setKwikRequestConcurrency(int value) {
+  Future<void> setSkipUnavailableTorrentEpisodes(bool value) {
     return _commit(
       state.copyWith(
-        sources: state.sources.copyWith(kwikRequestConcurrency: value),
-      ),
-    );
-  }
-
-  Future<void> setNyaaRequestConcurrency(int value) {
-    return _commit(
-      state.copyWith(
-        sources: state.sources.copyWith(nyaaRequestConcurrency: value),
-      ),
-    );
-  }
-
-  Future<void> setTokyoInsiderRequestConcurrency(int value) {
-    return _commit(
-      state.copyWith(
-        sources: state.sources.copyWith(tokyoInsiderRequestConcurrency: value),
-      ),
-    );
-  }
-
-  Future<void> setNyaaDefaultFilters(NyaaManualSearchFilters filters) {
-    return _commit(
-      state.copyWith(
-        sources: state.sources.copyWith(nyaaDefaultFilters: filters),
-      ),
-    );
-  }
-
-  Future<void> setSkipNyaaReviewWhenUnambiguous(bool value) {
-    return _commit(
-      state.copyWith(
-        sources: state.sources.copyWith(skipNyaaReviewWhenUnambiguous: value),
-      ),
-    );
-  }
-
-  Future<void> setSkipUnavailableNyaaEpisodes(bool value) {
-    return _commit(
-      state.copyWith(
-        sources: state.sources.copyWith(skipUnavailableNyaaEpisodes: value),
+        sources: state.sources.copyWith(skipUnavailableTorrentEpisodes: value),
       ),
     );
   }

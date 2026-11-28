@@ -85,7 +85,7 @@ void main() {
         preparedEpisodes = episodes;
         return TrackingPreparedBatch(
           batch: PreparedDownloadBatch(jobs: [_job()]),
-          source: AnimeSource.animepahe,
+          source: const SourceId('example/other'),
           downloadFolder: 'D:/Anime/Test',
         );
       },
@@ -127,7 +127,7 @@ void main() {
               jobs: [],
               unavailableEpisodeNumbers: [1],
             ),
-            source: AnimeSource.nyaa,
+            source: SourceId('example/torrents'),
             downloadFolder: 'D:/Anime/Test',
           ),
     );
@@ -156,7 +156,7 @@ void main() {
         current = false;
         return TrackingPreparedBatch(
           batch: PreparedDownloadBatch(jobs: [_job()]),
-          source: AnimeSource.animepahe,
+          source: const SourceId('example/other'),
           downloadFolder: tracked.downloadFolder,
         );
       },
@@ -186,11 +186,11 @@ void main() {
 
     expect(extensions.resolvedAnimeId, 1);
     expect(
-      extensions.resolvedPreferences?.enabledSources,
-      const AppSettings().sources.enabledSources,
+      extensions.resolvedPreferences?.disabledSources,
+      const AppSettings().sources.disabledSources,
     );
     final request = extensions.plannedRequest!;
-    expect(request.source, AnimeSource.nyaa);
+    expect(request.source, const SourceId('example/torrents'));
     expect(request.episodeNumbers, [2]);
     expect(request.downloadFolder, 'D:/Anime/Test');
     expect(result.queuedEpisodeCount, 1);
@@ -269,7 +269,7 @@ AnilistAnime _anime({
 );
 
 PreparedHttpDownloadJob _job() => const PreparedHttpDownloadJob(
-  source: AnimeSource.animepahe,
+  source: SourceId('example/other'),
   animeTitle: 'Test 1',
   displayTitle: 'Test 1 - 02.mkv',
   destinationDirectory: 'D:/Anime/Test',
@@ -291,20 +291,16 @@ class _RecordingExtensions extends Fake implements ExtensionHost {
   ) async {
     resolvedAnimeId = anime.id;
     resolvedPreferences = preferences;
-    return const ResolvedSourceMatches(
-      animeheavenMatch: SourceMatchState.failed('No match'),
-      animepaheMatch: SourceMatchState.failed('No match'),
-      tokyoinsiderMatch: SourceMatchState.failed('No match'),
-      nyaaMatch: SourceMatchState.matched(true),
-    );
+    return const ResolvedSourceMatches({
+      SourceId('example/episodes'): SourceMatchState.failed('No match'),
+      SourceId('example/torrents'): SourceMatchState.matched(true),
+    });
   }
 
   @override
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
-    Object? animeheavenMatch,
-    Object? animepaheMatch,
-    Object? tokyoinsiderMatch,
+    Object? match,
     DownloadPlanningProgressCallback? onProgress,
   }) async {
     plannedRequest = request;

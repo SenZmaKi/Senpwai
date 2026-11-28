@@ -1,35 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 
-const maxParallelSourceRequests = 10;
-const maxParallelKwikRequests = 2;
-
-class SourceConcurrencyLimits {
-  SourceConcurrencyLimits._();
-
-  static final instance = SourceConcurrencyLimits._();
-
-  int animeHeaven = 5;
-  int animePahe = maxParallelSourceRequests;
-  int kwik = maxParallelKwikRequests;
-  int nyaa = 5;
-  int tokyoInsider = maxParallelSourceRequests;
-
-  void update({
-    required int animeHeaven,
-    required int animePahe,
-    required int kwik,
-    required int nyaa,
-    required int tokyoInsider,
-  }) {
-    this.animeHeaven = animeHeaven;
-    this.animePahe = animePahe;
-    this.kwik = kwik;
-    this.nyaa = nyaa;
-    this.tokyoInsider = tokyoInsider;
-  }
-}
-
 class AsyncLimiter {
   final int maxConcurrent;
   final Queue<Completer<void>> _waiters = Queue();

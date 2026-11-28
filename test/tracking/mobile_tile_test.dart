@@ -56,7 +56,7 @@ void main() {
         ),
         downloadFolder:
             '/Users/sen/Downloads/Anime/Reincarnated as a Sword Season 2',
-        preferredSource: AnimeSource.tokyoinsider,
+        preferredSource: const SourceId('example/third'),
         sourceSelectedByUser: true,
         resolution: Resolution.res1080p,
         language: Language.japanese,

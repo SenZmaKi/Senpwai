@@ -5,16 +5,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
+import 'package:senpwai/extensions/source_catalog.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/ui/pages/settings_page/tracked_source_control.dart';
+
+const _episodes = SourceInfo(
+  id: SourceId('example/episodes'),
+  name: 'Episodes',
+  kind: SourceKind.episodes,
+  extensionName: 'Example',
+  extensionVersion: '1.0.0',
+);
+const _torrents = SourceInfo(
+  id: SourceId('example/torrents'),
+  name: 'Torrents',
+  kind: SourceKind.torrents,
+  extensionName: 'Example',
+  extensionVersion: '1.0.0',
+);
 
 void main() {
   testWidgets(
     'failed checks keep selection and retry; stale results are ignored',
     (tester) async {
       final requests = <Completer<SourceMatchState<Object>>>[];
-      final saved = <AnimeSource?>[];
+      final saved = <SourceId?>[];
       final now = DateTime.utc(2026);
       final tracked = TrackedAnime(
         anilistId: 1,
@@ -34,6 +50,7 @@ void main() {
           home: Scaffold(
             body: TrackedSourceControl(
               tracked: tracked,
+              sources: const [_episodes, _torrents],
               checkSource: (_) {
                 final request = Completer<SourceMatchState<Object>>();
                 requests.add(request);
@@ -54,37 +71,37 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
       }
 
-      await choose(AnimeSource.nyaa.label);
-      expect(find.text('Checking Nyaa…'), findsOneWidget);
+      await choose(_torrents.name);
+      expect(find.text('Checking Torrents…'), findsOneWidget);
       expect(saved, isEmpty);
       requests.last.complete(
         const SourceMatchState.failed('No match found', noMatch: true),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Not found on Nyaa'), findsOneWidget);
+      expect(find.text('Not found on Torrents'), findsOneWidget);
       expect(saved, isEmpty);
       await tester.tap(find.text('Retry'));
       await tester.pump();
       requests.last.complete(const SourceMatchState.failed('Network failure'));
       await tester.pumpAndSettle();
-      expect(find.text('Couldn’t check Nyaa'), findsOneWidget);
+      expect(find.text('Couldn’t check Torrents'), findsOneWidget);
       await tester.tap(find.text('Retry'));
       await tester.pump();
       final stale = requests.last;
-      await choose(AnimeSource.animepahe.label);
+      await choose(_episodes.name);
       stale.complete(const SourceMatchState.matched(true));
       await tester.pump();
       expect(saved, isEmpty);
       requests.last.complete(const SourceMatchState.matched(true));
       await tester.pumpAndSettle();
-      expect(saved, [AnimeSource.animepahe]);
-      expect(find.text('Found · locked to AnimePahe'), findsOneWidget);
-      await choose(AnimeSource.nyaa.label);
+      expect(saved, [_episodes.id]);
+      expect(find.text('Found · locked to Episodes'), findsOneWidget);
+      await choose(_torrents.name);
       final cancelled = requests.last;
       await choose('Auto');
       cancelled.complete(const SourceMatchState.matched(true));
       await tester.pumpAndSettle();
-      expect(saved, [AnimeSource.animepahe, null]);
+      expect(saved, [_episodes.id, null]);
       expect(tester.takeException(), isNull);
     },
   );
@@ -92,7 +109,7 @@ void main() {
   testWidgets('source menu locks a source and returns to automatic', (
     tester,
   ) async {
-    AnimeSource? selected;
+    SourceId? selected;
     var calls = 0;
     final now = DateTime.utc(2026);
     final tracked = TrackedAnime(
@@ -114,7 +131,8 @@ void main() {
         home: Scaffold(
           body: TrackedSourceControl(
             tracked: item,
-            enabledSources: const {AnimeSource.nyaa},
+            sources: const [_episodes, _torrents],
+            disabledSources: {_episodes.id},
             checkSource: (_) async => const SourceMatchState.matched(true),
             onChanged: (source) async {
               selected = source;
@@ -131,26 +149,23 @@ void main() {
     expect(
       tester
           .widget<DropdownMenuItem<String>>(
-            find.widgetWithText(
-              DropdownMenuItem<String>,
-              AnimeSource.animepahe.label,
-            ),
+            find.widgetWithText(DropdownMenuItem<String>, _episodes.name),
           )
           .enabled,
       isFalse,
     );
     await tester.tap(
-      find.widgetWithText(DropdownMenuItem<String>, AnimeSource.nyaa.label),
+      find.widgetWithText(DropdownMenuItem<String>, _torrents.name),
     );
     await tester.pumpAndSettle();
-    expect(selected, AnimeSource.nyaa);
+    expect(selected, const SourceId('example/torrents'));
     await show(
       tracked.copyWith(
-        preferredSource: AnimeSource.nyaa,
+        preferredSource: const SourceId('example/torrents'),
         sourceSelectedByUser: true,
       ),
     );
-    expect(find.text(AnimeSource.nyaa.label), findsOneWidget);
+    expect(find.text(_torrents.name), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();

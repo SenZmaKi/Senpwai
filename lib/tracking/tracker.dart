@@ -12,6 +12,7 @@ import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/downloads/target_path_planner.dart';
 import 'package:senpwai/settings/settings.dart';
+import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/tracking/models.dart';
 
@@ -37,7 +38,7 @@ typedef TrackingBatchPreparer =
 
 class TrackingPreparedBatch {
   final PreparedDownloadBatch batch;
-  final AnimeSource source;
+  final SourceId source;
   final String downloadFolder;
 
   const TrackingPreparedBatch({
@@ -278,7 +279,7 @@ class AnimeTracker {
     final folder = prepared.downloadFolder;
     final batch = prepared.batch;
     if (batch.requiresUserInteraction) {
-      final description = _nyaaReviewDescription(
+      final description = _torrentReviewDescription(
         freshAnime.title.display,
         batch,
       );
@@ -381,7 +382,7 @@ class AnimeTracker {
     if (source == null) {
       throw StateError(
         tracked.sourceSelectedByUser
-            ? 'Locked source ${tracked.preferredSource?.label ?? "unknown"} is disabled or unavailable. Unlock or choose another source to continue.'
+            ? 'Locked source ${tracked.preferredSource == null ? "unknown" : AppPersistence.sources.nameOf(tracked.preferredSource!)} is disabled or unavailable. Unlock or choose another source to continue.'
             : 'No enabled source is available for this anime.',
       );
     }
@@ -409,9 +410,7 @@ class AnimeTracker {
         allowAudioFallback: settings.content.allowAudioFallback,
         allowQualityFallback: settings.content.allowQualityFallback,
       ),
-      animeheavenMatch: matches.animeheavenMatch.result?.result,
-      animepaheMatch: matches.animepaheMatch.result?.result,
-      tokyoinsiderMatch: matches.tokyoinsiderMatch.result?.result,
+      match: matches[source].result,
     );
     return TrackingPreparedBatch(
       batch: batch,
@@ -548,9 +547,9 @@ bool _looksLikeVideoFile(String filePath) {
   return extensions.contains(path.extension(filePath).toLowerCase());
 }
 
-String _nyaaReviewDescription(String title, PreparedDownloadBatch batch) {
+String _torrentReviewDescription(String title, PreparedDownloadBatch batch) {
   final episodes =
-      batch.nyaaEpisodeIssues
+      batch.torrentEpisodeIssues
           .map((issue) => issue.episodeNumber)
           .toSet()
           .toList()

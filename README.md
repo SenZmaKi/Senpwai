@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  A less annoying way to batch-download anime and keep up with new episodes.<br>
+  A cross-platform app for tracking anime and batch downloading episodes.<br>
   Android · Linux · macOS · Windows
 </p>
 
@@ -17,6 +17,7 @@
 <p align="center">
   <a href="#installation">Installation</a> •
   <a href="#features">Features</a> •
+  <a href="#extensions">Extensions</a> •
   <a href="#building-from-source">Building from source</a> •
   <a href="#support">Support</a> •
   <a href="#faq">FAQ</a> •
@@ -47,16 +48,28 @@ version and its release notes on
 
 - Discover and search anime through AniList. Filter results and optionally
   connect your AniList account to browse your library.
-- Download from AnimeHeaven, Nyaa, Animepahe, and Tokyo Insider. Choose the
-  source, episode range, resolution, audio preference, and download folder.
+- Batch download whole seasons: choose the source, episode range, resolution,
+  audio preference, and download folder, over HTTP or BitTorrent.
 - Scan your library to avoid downloading episodes you already have, optionally
-  skip filler, and review uncertain Nyaa matches before queueing torrents.
+  skip filler, and review uncertain torrent matches before queueing them.
 - Pause, resume, and reorder downloads, with progress, speed, and torrent
   activity visible from the Downloads page.
 - Track ongoing anime and automatically check for newly available episodes
   using each show's saved download choices.
 - Customize themes, typography, and anime card layouts in an interface that
   adapts to phones, tablets, and desktops.
+
+## Extensions
+
+Senpwai ships with no content sources and has no direct access to any. You
+bring your own: sources come from extensions you install from repositories
+you choose (Settings → Sources & Search → Manage Extensions). Add a GitHub
+repository by its owner and name, or any URL that serves an index.
+
+Extensions run in a sandboxed JavaScript engine and can only reach the hosts
+they declare. To write extensions or publish your own repository, see the
+[extension API](docs/extension-api.md) and the
+[repository format](docs/extension-repositories.md).
 
 ## Support
 
@@ -108,12 +121,11 @@ release history.
 </details>
 
 <details>
-<summary>Do you intend to add more sources?</summary>
+<summary>Where do downloads come from?</summary>
 
-The current sources are AnimeHeaven, Nyaa, Animepahe, and Tokyo Insider.
-Animepahe and Tokyo Insider sit behind Cloudflare, so they're disabled by
-default and can be enabled in Settings → Sources & Search. New sources need
-ongoing maintenance, so the focus is keeping these working well.
+From whatever extensions you install. Senpwai itself doesn't provide, host,
+or link to any content and doesn't maintain or recommend any extension
+repositories. See [Extensions](#extensions).
 
 </details>
 
@@ -134,10 +146,12 @@ ongoing maintenance, so the focus is keeping these working well.
 
 ## Legal Disclaimer
 
-Senpwai is designed to access publicly available content. It does not host
-copyrighted content or control external sites. Respect copyright and the terms
-of the services you use. For concerns about content on an external site, contact
-that site's owner or operator.
+Senpwai is a tracker and download manager. It does not provide, host, or link
+to any content, and it ships with no content sources: users install
+third-party extensions from repositories they choose, which are not affiliated
+with Senpwai. Respect copyright and the terms of the services you use. For
+concerns about content an extension accesses, contact the operator of that
+site or the extension's maintainers.
 
 ## Epilogue
 

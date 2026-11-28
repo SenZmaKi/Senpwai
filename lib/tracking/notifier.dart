@@ -40,7 +40,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
 
   Future<void> trackAnime({
     required AnilistAnimeBase anime,
-    required AnimeSource? preferredSource,
+    required SourceId? preferredSource,
     required bool sourceSelectedByUser,
     required Resolution resolution,
     required Language language,
@@ -83,14 +83,6 @@ class TrackingNotifier extends Notifier<TrackingState> {
     bool? skipFillers,
   }) async {
     await _commit(() {
-      final tracked = state.trackedById(anilistId);
-      if (language != null && tracked?.sourceSelectedByUser == true) {
-        final error = sourceAudioSelectionError(
-          tracked?.preferredSource,
-          language,
-        );
-        if (error != null) throw error;
-      }
       return [
         for (final item in state.trackedAnime)
           if (item.anilistId == anilistId)
@@ -110,7 +102,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
 
   Future<SourceMatchState<Object>> checkSource(
     int anilistId,
-    AnimeSource source,
+    SourceId source,
   ) async {
     final tracked = state.trackedById(anilistId);
     if (tracked == null) return const SourceMatchState.failed('Item removed');
@@ -121,13 +113,8 @@ class TrackingNotifier extends Notifier<TrackingState> {
     );
   }
 
-  Future<void> updateSource(int anilistId, AnimeSource? source) async {
+  Future<void> updateSource(int anilistId, SourceId? source) async {
     await _commit(() {
-      final tracked = state.trackedById(anilistId);
-      if (tracked != null) {
-        final error = sourceAudioSelectionError(source, tracked.language);
-        if (error != null) throw error;
-      }
       return [
         for (final item in state.trackedAnime)
           if (item.anilistId == anilistId)

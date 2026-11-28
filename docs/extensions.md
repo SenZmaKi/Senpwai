@@ -1,0 +1,163 @@
+# Extensions: architecture and handoff
+
+Senpwai ships with no content sources, no source hostnames and no default
+extension repository. Every source comes from an extension the user installs
+from a repository they add. Read this before touching `lib/extensions/`,
+`lib/downloads/planners/`, `lib/downloads/source_resolver*` or the browser
+transport.
+
+- Writing extensions: [extension-api.md](extension-api.md), with TypeScript
+  declarations in [extension-api.d.ts](extension-api.d.ts). Keep both in sync
+  with `lib/extensions/js/js_prelude.dart`.
+- Publishing them: [extension-repositories.md](extension-repositories.md).
+- The reference repository and template, including the extension tests, is a
+  separate repo that depends on this one through a path or git dependency.
+
+## Why
+
+The app must survive takedowns aimed at sources, so it holds nothing a
+takedown could target. Repositories are run by others, under their own
+identities (the Mihon model). Extensions are JavaScript on an embedded QuickJS
+engine, because Flutter can't load Dart at runtime and iOS forbids it. A
+declarative format was rejected: real sites need code (form decoding,
+encoded links).
+
+## Isolates
+
+```
+UI isolate:   UI · settings · AniList and update networking (no browser routing)
+              SourceCatalog (manifests only, no extension code)
+              ExtensionsNotifier → ExtensionInstaller (repositories, installs)
+              BrowserTransportService (WebViews in the widget tree)
+              IsolateExtensionHost ──calls/settings/cancel──▶
+                  ◀──results/progress/browser requests/offline──
+Extension isolate (extension_worker.dart):
+              LocalExtensionHost → JsExtensionRegistry (one QuickJS engine
+              per extension) → resolvers and planners
+              own GlobalDio, cookie jar and cache (network/extensions/…)
+              RemoteBrowserTransport → WebView work on the UI isolate
+Download isolate (desktop) / Android foreground-service engine:
+              transfers and libtorrent; expired links → HttpRefreshBridge →
+              UI isolate → ExtensionHost.refreshHttp
+```
+
+- `IsolateExtensionHost` spawns the worker lazily, restarts it after it dies,
+  and sends a fresh `ExtensionWorkerSettings` snapshot with every call.
+  `reloadExtensions()` stops the worker so the next call loads the current
+  extensions.
+- The worker shares the UI isolate's group, so messages carry objects
+  directly. Closures sent across (browser navigation policies) capture only
+  sendable values.
+- `transferable_error.dart` rebuilds errors with sendable fields only.
+
+## Engine: `packages/quickjs/`
+
+- Vendors the quickjs-ng amalgam and compiles it from source in a build hook
+  for every platform. About 1 MB per platform/ABI.
+- A C shim keeps `JSValue` out of Dart. Scripts post JSON to an outbox. Every
+  entry drains the job queue. There are no C→Dart callbacks.
+- Limits: 1 s CPU per entry, 64 MB heap and 256 KB stack.
+
+## App side of the extension API (`lib/extensions/js/`)
+
+- `js_prelude.dart`: `registerExtension`, errors, `ctx`, and the message
+  protocol.
+- `js_extension.dart`: one engine per extension.
+  - Calls run in their `CancelToken` zone.
+  - Error mapping: `UserError` becomes `DownloadUserError`, everything else
+    becomes `SourceException`.
+  - A `JsError` restarts the engine.
+  - It tells the host API when the extension goes busy or idle.
+- `js_host_api.dart`: the host primitives.
+  - HTTP through the worker's Dio, limited to the manifest's hosts and with
+    every redirect hop checked.
+  - Browser modes (`navigate`, and `submitForm` with a `captureNavigation`
+    regex).
+  - HTML handles, crypto, sleep, and `media.parseFileNames` (the app's
+    anitomy).
+  - Form sessions are pooled per host while the extension is busy and close
+    5 s after its last call.
+- `extension_manifest.dart`: validates the manifest, including the `icon` and
+  `color` the app shows. The `torrentSearch` capability changes which
+  operations a source must implement.
+- `extension_source.dart`: the typed facades `ExtensionSourceClient` and
+  `ExtensionTorrentSearch`. Every value an extension returns is validated
+  here, and download and torrent URLs must be downloadable (public, or
+  declared).
+
+## Sources in the app
+
+- **Identity:** `SourceId` (an extension type) is `<extension>/<source>`. The
+  queue, tracker and settings store it, so a source keeps its identity when
+  its extension is uninstalled, and the UI shows the raw id.
+- **Catalog:** `SourceCatalog` reads the installed manifests on the UI
+  isolate, giving name, kind (episodes or torrents), icon path, colour,
+  browser use and the default limit. `AppPersistence.sources` holds the
+  current one, and `ExtensionsNotifier` exposes it to widgets.
+- **Settings** (`SourcePreferences`):
+  - `disabledSources`: new installs start enabled.
+  - `priority`: unlisted installed sources follow in install order.
+  - `requestConcurrency`: per-source overrides of the manifest's host and
+    episode limits.
+  - Torrent review defaults.
+- **Matching:** `DownloadSourceResolver` resolves every installed, enabled
+  source.
+  - Episode sources go through `ExtensionSourceResolver`, which scores in the
+    app, fetches details when no exact title appears, and ranks by
+    year/season.
+  - Torrent indexes go through `TorrentDownloadSourceResolver`.
+  - `ResolvedSourceMatches` maps `SourceId` to match state, and
+    `SourceSelection` picks a source.
+- **Planning:** `AnimeDownloadCoordinator` picks the planner by kind.
+  - `ExtensionDownloadPlanner`: episodes, then links (audio first, then the
+    closest quality), then `resolveLink`, then a probe.
+  - `TorrentDownloadPlanner`: app-built queries, scoring, `.torrent`
+    inspection with libtorrent, season packs, movies and manual review.
+- **Refresh:** `HttpLinkRefresh` asks the job's own source to relist the
+  saved anime and episode. The link must have the same id, unchanged audio
+  and quality, and the same probed file name.
+
+## Repositories (`lib/extensions/extension_repositories.dart`)
+
+- `GitHubRepository` reads `raw.githubusercontent.com/<owner>/<repo>/HEAD/`.
+  `UrlRepository` takes an index URL or the folder that holds one.
+- `ExtensionInstaller`:
+  - Checks every file against the index SHA-256, and caps sizes.
+  - Validates the manifest against the index entry.
+  - Stages into `.staging-*` and swaps through `.backup-*`, so a failed update
+    keeps the old version.
+  - Writes `.install.json` (repository key and version) and refuses
+    overwrites from a different repository.
+- `ExtensionRepositoryStore` saves the list to
+  `state/extension_repositories.json`.
+- UI: Settings → Sources & Search → Manage Extensions
+  (`lib/ui/pages/extensions_page/`). The add-repository control offers GitHub
+  (the default) or URL. Each repository lists install, update and uninstall,
+  and removing a repository uninstalls what came from it.
+
+## Known gaps
+
+- **No signatures yet:** indexes aren't signed. Trust is the user's choice of
+  repository, plus per-file hashes. `lib/shared/signed_envelope.dart` could
+  back trust-on-first-use keys.
+- **Extension settings:** only manifest defaults reach `ctx.settings`. There
+  is no settings UI or storage yet; `JsExtension.settings` is the hook.
+- **Torrent sources** must be written against our API. A Hayase or Seanime
+  torrent-extension adapter could sit behind `TorrentSearch`. Streaming-only
+  ecosystems (HLS) don't fit a downloader.
+- **Tracking on Android:** the tracker runs in the UI isolate, so it only
+  checks while the app is open.
+- **Link refresh without a UI engine:** if Android destroys the Activity
+  mid-download, a refresh fails as retryable after 2 minutes.
+- **No migration:** settings, queue entries and tracked anime saved before
+  sources became extensions don't carry over their old source choices. That
+  was accepted.
+- **History, releases, screenshots:** see
+  [dmca-hardening.md](dmca-hardening.md) for what's left before announcing.
+
+## Working notes
+
+- Run the static analyzers first, and run tests only when asked. Format with
+  `dart format`.
+- WebView paths can't run under `flutter test`; verify them in the app.
+- `codex exec` needs `< /dev/null` or it hangs on stdin.

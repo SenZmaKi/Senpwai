@@ -1,9 +1,10 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/http_link_refresh.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/downloads/request_coordinator.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
@@ -15,11 +16,9 @@ import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/net.dart';
 import 'package:senpwai/shared/net/net_config.dart';
-import 'package:senpwai/shared/parallel.dart';
 import 'package:senpwai/shared/persistence/app_paths.dart';
-import 'package:senpwai/shared/source_directory/source_directory.dart';
 
-/// Default [ExtensionWorkerBootstrap]: the built-in Dart sources on a network
+/// Default [ExtensionWorkerBootstrap]: the installed extensions on a network
 /// stack owned by the worker.
 Future<ExtensionWorkerRuntime> bootstrapSourceExtensionWorker(
   ExtensionWorkerContext context,
@@ -43,56 +42,43 @@ Future<ExtensionWorkerRuntime> bootstrapSourceExtensionWorker(
     context.reportOffline,
   );
   final extensions = await JsExtensionRegistry.load(paths.extensionsDirectory);
-  return _SourceExtensionRuntime(
-    LocalExtensionHost(extensions: extensions),
-    extensions,
-  );
+  return _SourceExtensionRuntime(LocalExtensionHost(extensions: extensions));
 }
 
 class _SourceExtensionRuntime implements ExtensionWorkerRuntime {
   @override
-  final ExtensionHost host;
-  final JsExtensionRegistry _extensions;
+  final LocalExtensionHost host;
 
-  _SourceExtensionRuntime(this.host, this._extensions);
+  _SourceExtensionRuntime(this.host);
 
   @override
-  void applySettings(ExtensionWorkerSettings settings) =>
-      applySourceNetworkSettings(settings, extensions: _extensions);
+  void applySettings(ExtensionWorkerSettings settings) {
+    host.preferences = settings.sources;
+    applySourceNetworkSettings(settings, extensions: host.extensions);
+  }
 }
 
-/// Points this isolate's sources and network stack at [settings].
+/// Points this isolate's network stack at [settings].
 void applySourceNetworkSettings(
   ExtensionWorkerSettings settings, {
-  JsExtensionRegistry? extensions,
+  required JsExtensionRegistry extensions,
 }) {
-  final directory = settings.sourceDirectory;
-  final preferences = settings.sources;
-  SourceDirectory.adopt(directory);
-  final animeHeaven = preferences.animeHeavenRequestConcurrency;
-  final animePahe = preferences.animePaheRequestConcurrency;
-  final kwik = preferences.kwikRequestConcurrency;
-  final nyaa = preferences.nyaaRequestConcurrency;
-  final tokyoInsider = preferences.tokyoInsiderRequestConcurrency;
-  SourceConcurrencyLimits.instance.update(
-    animeHeaven: animeHeaven,
-    animePahe: animePahe,
-    kwik: kwik,
-    nyaa: nyaa,
-    tokyoInsider: tokyoInsider,
-  );
+  final overrides = settings.sources.requestConcurrency;
   GlobalDio.updateHostConcurrencyLimits({
-    ...?extensions?.hostConcurrency,
-    for (final host in directory.animeHeaven.allowedHosts) host: animeHeaven,
-    for (final host in directory.nyaa.allowedHosts) host: nyaa,
-    for (final host in directory.animePahe.allowedHosts) host: animePahe,
-    for (final host in directory.kwik.allowedHosts) host: kwik,
-    for (final host in directory.tokyoInsider.allowedHosts) host: tokyoInsider,
+    for (final extension in extensions.extensions)
+      ...switch ([
+        for (final source in extension.manifest.sources)
+          ?overrides[SourceId('${extension.manifest.id}/${source.id}')],
+      ]) {
+        // A user limit applies to every exact host the extension declares.
+        final limits when limits.isNotEmpty => {
+          for (final host in extension.manifest.hosts)
+            if (!host.startsWith('*.')) host: limits.reduce(max),
+        },
+        _ => extension.manifest.hostConcurrency,
+      },
   });
-  GlobalDio.updateBrowserOrigins({
-    ...?extensions?.browserOrigins,
-    ...directory.browserOrigins,
-  });
+  GlobalDio.updateBrowserOrigins(extensions.browserOrigins);
   NetConfig.getInstance().updateCacheTtls(
     liveSearch: settings.liveSearchCacheTtl,
     catalogue: settings.catalogueCacheTtl,
@@ -100,93 +86,57 @@ void applySourceNetworkSettings(
   );
 }
 
-/// The extension source keys that take over a built-in slot when installed.
-const _extensionSlots = {
-  AnimeSource.animeheaven: 'animeheaven/animeheaven',
-  AnimeSource.animepahe: 'animepahe/animepahe',
-  AnimeSource.tokyoinsider: 'tokyoinsider/tokyoinsider',
-  AnimeSource.nyaa: 'nyaa/nyaa',
-};
-
-/// Runs the built-in sources in the current isolate. An installed extension
-/// replaces the built-in source whose enum slot it borrows.
+/// Runs the installed extensions in the current isolate.
 class LocalExtensionHost implements ExtensionHost {
-  final AnimeDownloadCoordinator _coordinator;
-
-  /// Installed JS extensions. Only the ones mapped to an [AnimeSource] slot
-  /// are reachable until sources stop being an enum.
   final JsExtensionRegistry extensions;
 
-  /// Built-in slots an installed extension source replaces.
-  final Map<AnimeSource, ExtensionSourceClient> _extensionSources;
+  /// The latest settings snapshot from the UI isolate.
+  SourcePreferences preferences = const SourcePreferences();
 
-  LocalExtensionHost._(
-    this.extensions,
-    this._extensionSources,
-    this._coordinator,
+  LocalExtensionHost({JsExtensionRegistry? extensions})
+    : extensions = extensions ?? JsExtensionRegistry(const []);
+
+  List<ExtensionSourceClient> get _sources => extensions.sources.toList();
+
+  AnimeDownloadCoordinator get _coordinator => AnimeDownloadCoordinator(
+    sources: _sources,
+    maxConcurrentEpisodes: preferences.requestConcurrency,
   );
-
-  factory LocalExtensionHost({
-    AnimeDownloadCoordinator? coordinator,
-    JsExtensionRegistry? extensions,
-  }) {
-    final registry = extensions ?? JsExtensionRegistry(const []);
-    final extensionSources = {
-      for (final MapEntry(key: slot, value: key) in _extensionSlots.entries)
-        if (registry.source(key) case final source?
-            // A torrent index only fits the torrent slot, and vice versa.
-            when source.source.searchesTorrents == (slot == AnimeSource.nyaa))
-          slot: source,
-    };
-    return LocalExtensionHost._(
-      registry,
-      extensionSources,
-      coordinator ??
-          AnimeDownloadCoordinator(extensionSources: extensionSources),
-    );
-  }
-
-  DownloadSourceResolver _resolver(SourcePreferences preferences) =>
-      DownloadSourceResolver(
-        settings: preferences,
-        extensionSources: _extensionSources,
-      );
 
   @override
   Future<SourceMatchState<Object>> resolveSource(
     AnilistAnimeBase anime,
-    AnimeSource source,
+    SourceId source,
     SourcePreferences preferences,
-  ) => _resolver(preferences).resolveSource(anime, source);
+  ) => DownloadSourceResolver(
+    settings: preferences,
+    sources: _sources,
+  ).resolveSource(anime, source);
 
   @override
   Future<ResolvedSourceMatches> resolveAll(
     AnilistAnimeBase anime,
     SourcePreferences preferences,
-  ) => _resolver(preferences).resolveAll(anime);
+  ) => DownloadSourceResolver(
+    settings: preferences,
+    sources: _sources,
+  ).resolveAll(anime);
 
   @override
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
-    Object? animeheavenMatch,
-    Object? animepaheMatch,
-    Object? tokyoinsiderMatch,
+    Object? match,
     DownloadPlanningProgressCallback? onProgress,
-  }) => _coordinator.plan(
-    request: request,
-    animeheavenMatch: animeheavenMatch,
-    animepaheMatch: animepaheMatch,
-    tokyoinsiderMatch: tokyoinsiderMatch,
-    onProgress: onProgress,
-  );
+  }) =>
+      _coordinator.plan(request: request, match: match, onProgress: onProgress);
 
   @override
-  Future<List<NyaaManualSearchCandidate>> searchNyaaManualCandidates({
+  Future<List<TorrentManualSearchCandidate>> searchTorrentManualCandidates({
     required DownloadRequest request,
     required int episodeNumber,
     required String query,
-    NyaaManualSearchFilters filters = const NyaaManualSearchFilters(),
-  }) => _coordinator.searchNyaaManualCandidates(
+    TorrentManualSearchFilters filters = const TorrentManualSearchFilters(),
+  }) => _coordinator.searchTorrentManualCandidates(
     request: request,
     episodeNumber: episodeNumber,
     query: query,
@@ -194,11 +144,11 @@ class LocalExtensionHost implements ExtensionHost {
   );
 
   @override
-  Future<PreparedTorrentDownloadJob> planManualNyaaEpisode({
+  Future<PreparedTorrentDownloadJob> planManualTorrentEpisode({
     required DownloadRequest request,
     required int episodeNumber,
-    required NyaaManualSearchCandidate candidate,
-  }) => _coordinator.planManualNyaaEpisode(
+    required TorrentManualSearchCandidate candidate,
+  }) => _coordinator.planManualTorrentEpisode(
     request: request,
     episodeNumber: episodeNumber,
     candidate: candidate,
@@ -214,4 +164,8 @@ class LocalExtensionHost implements ExtensionHost {
 
   @override
   Future<void> clearNetworkSession() => GlobalDio.cookieJar.deleteAll();
+
+  /// Extensions load with the worker; the isolate host restarts it.
+  @override
+  Future<void> reloadExtensions() async {}
 }

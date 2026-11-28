@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:senpwai/extensions/extensions_notifier.dart';
+import 'package:senpwai/ui/components/source_icon.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/sources/shared/shared.dart';
@@ -35,11 +37,16 @@ class TrackedAnimeTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final title = tracked.animeSnapshot.title.display;
-    final enabledSources = ref.watch(
-      AppSettingsNotifier.provider.select(
-        (settings) => settings.sources.enabledSources,
-      ),
+    final preferences = ref.watch(
+      AppSettingsNotifier.provider.select((settings) => settings.sources),
     );
+    final catalog = ref.watch(
+      ExtensionsNotifier.provider.select((state) => state.catalog),
+    );
+    final sources = [
+      for (final id in preferences.ordered(catalog.sources.map((s) => s.id)))
+        catalog[id]!,
+    ];
     final cover = ClipRRect(
       borderRadius: BorderRadius.circular(6),
       child: SizedBox(
@@ -154,7 +161,8 @@ class TrackedAnimeTile extends ConsumerWidget {
                   children: [
                     TrackedSourceControl(
                       tracked: tracked,
-                      enabledSources: enabledSources,
+                      sources: sources,
+                      disabledSources: preferences.disabledSources,
                       sourceWidth: compact ? (width - 8) / 2 : 180,
                       trailing: [
                         if (compact)

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/downloads/nyaa_recovery.dart';
+import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/shared/net/http_cache_defaults.dart';
-import 'package:senpwai/sources/shared/matcher/nyaa.dart';
+import 'package:senpwai/sources/shared/matcher/torrent.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/ui/shared/theme/theme.dart';
 
@@ -507,188 +507,129 @@ class CustomAnimeFolder {
 @immutable
 class SourcePreferences {
   static const minRequestConcurrency = 1;
-  static const recommendedRequestConcurrency = 10;
-  static const recommendedAnimeHeavenRequestConcurrency = 5;
-  static const recommendedNyaaRequestConcurrency = 5;
-  static const recommendedKwikRequestConcurrency = 2;
-  static const defaultAnimeHeavenRequestConcurrency = 5;
-  static const defaultAnimePaheRequestConcurrency = 10;
-  static const defaultKwikRequestConcurrency = 2;
-  static const defaultNyaaRequestConcurrency = 5;
-  static const defaultTokyoInsiderRequestConcurrency = 10;
   static const defaultBrowserTransportIdleTimeoutMinutes = 10;
   static const minBrowserTransportIdleTimeoutMinutes = 1;
   static const maxBrowserTransportIdleTimeoutMinutes = 120;
-  static const defaultEnabledSources = {
-    AnimeSource.animeheaven,
-    AnimeSource.nyaa,
-  };
 
-  static const defaultPriority = [
-    AnimeSource.animeheaven,
-    AnimeSource.nyaa,
-    AnimeSource.animepahe,
-    AnimeSource.tokyoinsider,
-  ];
+  /// Installed sources are enabled unless listed here, so a new extension
+  /// works as soon as it is installed.
+  final Set<SourceId> disabledSources;
 
-  final Set<AnimeSource> enabledSources;
-  final List<AnimeSource> priority;
-  final NyaaManualSearchFilters nyaaDefaultFilters;
-  final bool skipNyaaReviewWhenUnambiguous;
-  final bool skipUnavailableNyaaEpisodes;
+  /// Preferred order. Installed sources it does not name come after, in
+  /// installation order.
+  final List<SourceId> priority;
+
+  /// Per-source limits on concurrent requests (to each of its hosts) and
+  /// episodes resolved at once. Unset sources use their manifest's limits.
+  final Map<SourceId, int> requestConcurrency;
+  final TorrentManualSearchFilters torrentDefaultFilters;
+  final bool skipTorrentReviewWhenUnambiguous;
+  final bool skipUnavailableTorrentEpisodes;
   final int browserTransportIdleTimeoutMinutes;
-  final int animeHeavenRequestConcurrency;
-  final int animePaheRequestConcurrency;
-  final int kwikRequestConcurrency;
-  final int nyaaRequestConcurrency;
-  final int tokyoInsiderRequestConcurrency;
 
   const SourcePreferences({
-    this.enabledSources = defaultEnabledSources,
-    this.priority = defaultPriority,
-    this.nyaaDefaultFilters = const NyaaManualSearchFilters(),
-    this.skipNyaaReviewWhenUnambiguous = false,
-    this.skipUnavailableNyaaEpisodes = false,
+    this.disabledSources = const {},
+    this.priority = const [],
+    this.requestConcurrency = const {},
+    this.torrentDefaultFilters = const TorrentManualSearchFilters(),
+    this.skipTorrentReviewWhenUnambiguous = false,
+    this.skipUnavailableTorrentEpisodes = false,
     this.browserTransportIdleTimeoutMinutes =
         defaultBrowserTransportIdleTimeoutMinutes,
-    this.animeHeavenRequestConcurrency = defaultAnimeHeavenRequestConcurrency,
-    this.animePaheRequestConcurrency = defaultAnimePaheRequestConcurrency,
-    this.kwikRequestConcurrency = defaultKwikRequestConcurrency,
-    this.nyaaRequestConcurrency = defaultNyaaRequestConcurrency,
-    this.tokyoInsiderRequestConcurrency = defaultTokyoInsiderRequestConcurrency,
   });
 
-  factory SourcePreferences.fromJson(Map<String, dynamic> json) {
-    final enabled = _enumSet(
-      AnimeSource.values,
-      json['enabledSources'],
-      defaultEnabledSources,
-    );
-    final priority = _normalizedSourcePriority(
-      _enumList(AnimeSource.values, json['priority'], defaultPriority),
-    );
-    return SourcePreferences(
-      enabledSources: enabled.isEmpty ? defaultEnabledSources : enabled,
-      priority: priority,
-      nyaaDefaultFilters: nyaaFiltersFromJson(
-        _mapValue(json['nyaaDefaultFilters']),
-      ),
-      skipNyaaReviewWhenUnambiguous: _boolValue(
-        json['skipNyaaReviewWhenUnambiguous'],
-        false,
-      ),
-      skipUnavailableNyaaEpisodes: _boolValue(
-        json['skipUnavailableNyaaEpisodes'],
-        false,
-      ),
-      browserTransportIdleTimeoutMinutes:
-          normalizeBrowserTransportIdleTimeoutMinutes(
-            _intValue(
-              json['browserTransportIdleTimeoutMinutes'],
-              defaultBrowserTransportIdleTimeoutMinutes,
+  factory SourcePreferences.fromJson(Map<String, dynamic> json) =>
+      SourcePreferences(
+        disabledSources: _stringListValue(
+          json['disabledSources'],
+        ).map(SourceId.new).toSet(),
+        priority: _stringListValue(json['priority']).map(SourceId.new).toList(),
+        requestConcurrency: {
+          for (final MapEntry(:key, :value) in _mapValue(
+            json['requestConcurrency'],
+          ).entries)
+            if (value is int) SourceId(key): normalizeRequestConcurrency(value),
+        },
+        torrentDefaultFilters: torrentFiltersFromJson(
+          _mapValue(json['torrentDefaultFilters']),
+        ),
+        skipTorrentReviewWhenUnambiguous: _boolValue(
+          json['skipTorrentReviewWhenUnambiguous'],
+          false,
+        ),
+        skipUnavailableTorrentEpisodes: _boolValue(
+          json['skipUnavailableTorrentEpisodes'],
+          false,
+        ),
+        browserTransportIdleTimeoutMinutes:
+            normalizeBrowserTransportIdleTimeoutMinutes(
+              _intValue(
+                json['browserTransportIdleTimeoutMinutes'],
+                defaultBrowserTransportIdleTimeoutMinutes,
+              ),
             ),
-          ),
-      animeHeavenRequestConcurrency: normalizeRequestConcurrency(
-        _intValue(
-          json['animeHeavenRequestConcurrency'],
-          defaultAnimeHeavenRequestConcurrency,
-        ),
-      ),
-      animePaheRequestConcurrency: normalizeRequestConcurrency(
-        _intValue(
-          json['animePaheRequestConcurrency'],
-          defaultAnimePaheRequestConcurrency,
-        ),
-      ),
-      kwikRequestConcurrency: normalizeRequestConcurrency(
-        _intValue(
-          json['kwikRequestConcurrency'],
-          defaultKwikRequestConcurrency,
-        ),
-      ),
-      nyaaRequestConcurrency: normalizeNyaaRequestConcurrency(
-        _intValue(
-          json['nyaaRequestConcurrency'],
-          defaultNyaaRequestConcurrency,
-        ),
-      ),
-      tokyoInsiderRequestConcurrency: normalizeRequestConcurrency(
-        _intValue(
-          json['tokyoInsiderRequestConcurrency'],
-          defaultTokyoInsiderRequestConcurrency,
-        ),
-      ),
-    );
-  }
+      );
 
   Map<String, dynamic> toJson() => {
-    'enabledSources': enabledSources.map((source) => source.name).toList(),
-    'priority': priority.map((source) => source.name).toList(),
-    'nyaaDefaultFilters': nyaaFiltersToJson(nyaaDefaultFilters),
-    'skipNyaaReviewWhenUnambiguous': skipNyaaReviewWhenUnambiguous,
-    'skipUnavailableNyaaEpisodes': skipUnavailableNyaaEpisodes,
+    'disabledSources': disabledSources.map((source) => source.value).toList(),
+    'priority': priority.map((source) => source.value).toList(),
+    'requestConcurrency': {
+      for (final MapEntry(:key, :value) in requestConcurrency.entries)
+        key.value: value,
+    },
+    'torrentDefaultFilters': torrentFiltersToJson(torrentDefaultFilters),
+    'skipTorrentReviewWhenUnambiguous': skipTorrentReviewWhenUnambiguous,
+    'skipUnavailableTorrentEpisodes': skipUnavailableTorrentEpisodes,
     'browserTransportIdleTimeoutMinutes': browserTransportIdleTimeoutMinutes,
-    'animeHeavenRequestConcurrency': animeHeavenRequestConcurrency,
-    'animePaheRequestConcurrency': animePaheRequestConcurrency,
-    'kwikRequestConcurrency': kwikRequestConcurrency,
-    'nyaaRequestConcurrency': nyaaRequestConcurrency,
-    'tokyoInsiderRequestConcurrency': tokyoInsiderRequestConcurrency,
   };
 
-  AnimeSource? get preferredEnabledSource {
-    for (final source in priority) {
-      if (enabledSources.contains(source)) return source;
-    }
-    return null;
+  bool isEnabled(SourceId source) => !disabledSources.contains(source);
+
+  /// [installed] in preference order.
+  List<SourceId> ordered(Iterable<SourceId> installed) {
+    final available = installed.toList();
+    return [
+      for (final source in priority)
+        if (available.contains(source)) source,
+      for (final source in available)
+        if (!priority.contains(source)) source,
+    ];
   }
 
+  /// The first enabled source of [installed] in preference order.
+  SourceId? preferredEnabledSource(Iterable<SourceId> installed) =>
+      ordered(installed).where(isEnabled).firstOrNull;
+
   SourcePreferences copyWith({
-    Set<AnimeSource>? enabledSources,
-    List<AnimeSource>? priority,
-    NyaaManualSearchFilters? nyaaDefaultFilters,
-    bool? skipNyaaReviewWhenUnambiguous,
-    bool? skipUnavailableNyaaEpisodes,
+    Set<SourceId>? disabledSources,
+    List<SourceId>? priority,
+    Map<SourceId, int>? requestConcurrency,
+    TorrentManualSearchFilters? torrentDefaultFilters,
+    bool? skipTorrentReviewWhenUnambiguous,
+    bool? skipUnavailableTorrentEpisodes,
     int? browserTransportIdleTimeoutMinutes,
-    int? animeHeavenRequestConcurrency,
-    int? animePaheRequestConcurrency,
-    int? kwikRequestConcurrency,
-    int? nyaaRequestConcurrency,
-    int? tokyoInsiderRequestConcurrency,
-  }) {
-    final nextEnabled = enabledSources ?? this.enabledSources;
-    return SourcePreferences(
-      enabledSources: nextEnabled.isEmpty ? this.enabledSources : nextEnabled,
-      priority: priority == null
-          ? this.priority
-          : _normalizedSourcePriority(priority),
-      nyaaDefaultFilters: nyaaDefaultFilters ?? this.nyaaDefaultFilters,
-      skipNyaaReviewWhenUnambiguous:
-          skipNyaaReviewWhenUnambiguous ?? this.skipNyaaReviewWhenUnambiguous,
-      skipUnavailableNyaaEpisodes:
-          skipUnavailableNyaaEpisodes ?? this.skipUnavailableNyaaEpisodes,
-      browserTransportIdleTimeoutMinutes:
-          browserTransportIdleTimeoutMinutes == null
-          ? this.browserTransportIdleTimeoutMinutes
-          : normalizeBrowserTransportIdleTimeoutMinutes(
-              browserTransportIdleTimeoutMinutes,
-            ),
-      animeHeavenRequestConcurrency: normalizeRequestConcurrency(
-        animeHeavenRequestConcurrency ?? this.animeHeavenRequestConcurrency,
-      ),
-      animePaheRequestConcurrency: normalizeRequestConcurrency(
-        animePaheRequestConcurrency ?? this.animePaheRequestConcurrency,
-      ),
-      kwikRequestConcurrency: normalizeRequestConcurrency(
-        kwikRequestConcurrency ?? this.kwikRequestConcurrency,
-      ),
-      nyaaRequestConcurrency: normalizeNyaaRequestConcurrency(
-        nyaaRequestConcurrency ?? this.nyaaRequestConcurrency,
-      ),
-      tokyoInsiderRequestConcurrency: normalizeRequestConcurrency(
-        tokyoInsiderRequestConcurrency ?? this.tokyoInsiderRequestConcurrency,
-      ),
-    );
-  }
+  }) => SourcePreferences(
+    disabledSources: disabledSources ?? this.disabledSources,
+    priority: priority == null ? this.priority : priority.toSet().toList(),
+    requestConcurrency: requestConcurrency == null
+        ? this.requestConcurrency
+        : {
+            for (final MapEntry(:key, :value) in requestConcurrency.entries)
+              key: normalizeRequestConcurrency(value),
+          },
+    torrentDefaultFilters: torrentDefaultFilters ?? this.torrentDefaultFilters,
+    skipTorrentReviewWhenUnambiguous:
+        skipTorrentReviewWhenUnambiguous ??
+        this.skipTorrentReviewWhenUnambiguous,
+    skipUnavailableTorrentEpisodes:
+        skipUnavailableTorrentEpisodes ?? this.skipUnavailableTorrentEpisodes,
+    browserTransportIdleTimeoutMinutes:
+        browserTransportIdleTimeoutMinutes == null
+        ? this.browserTransportIdleTimeoutMinutes
+        : normalizeBrowserTransportIdleTimeoutMinutes(
+            browserTransportIdleTimeoutMinutes,
+          ),
+  );
 
   Duration get browserTransportIdleTimeout =>
       Duration(minutes: browserTransportIdleTimeoutMinutes);
@@ -701,9 +642,6 @@ class SourcePreferences {
 
   static int normalizeRequestConcurrency(int value) =>
       value < minRequestConcurrency ? minRequestConcurrency : value;
-
-  static int normalizeNyaaRequestConcurrency(int value) =>
-      normalizeRequestConcurrency(value);
 }
 
 @immutable
@@ -1137,39 +1075,40 @@ DownloadNotificationStyle _downloadNotificationStyleValue(Object? value) {
   };
 }
 
-Map<String, dynamic> nyaaFiltersToJson(NyaaManualSearchFilters filters) => {
-  'exactEpisodeOnly': filters.exactEpisodeOnly,
-  'sameSeasonOnly': filters.sameSeasonOnly,
-  'preferredLanguageOnly': filters.preferredLanguageOnly,
-  'sort': filters.sort.name,
-  'resolutions': filters.resolutions.map((r) => r.name).toList(),
-  'languageSignals': filters.languageSignals.map((l) => l.name).toList(),
-  'batchMode': filters.batchMode.name,
-  'minSeeders': filters.minSeeders,
-  'minSizeBytes': filters.minSizeBytes,
-  'maxSizeBytes': filters.maxSizeBytes,
-};
+Map<String, dynamic> torrentFiltersToJson(TorrentManualSearchFilters filters) =>
+    {
+      'exactEpisodeOnly': filters.exactEpisodeOnly,
+      'sameSeasonOnly': filters.sameSeasonOnly,
+      'preferredLanguageOnly': filters.preferredLanguageOnly,
+      'sort': filters.sort.name,
+      'resolutions': filters.resolutions.map((r) => r.name).toList(),
+      'languageSignals': filters.languageSignals.map((l) => l.name).toList(),
+      'batchMode': filters.batchMode.name,
+      'minSeeders': filters.minSeeders,
+      'minSizeBytes': filters.minSizeBytes,
+      'maxSizeBytes': filters.maxSizeBytes,
+    };
 
-NyaaManualSearchFilters nyaaFiltersFromJson(Map<String, dynamic> json) {
-  return NyaaManualSearchFilters(
+TorrentManualSearchFilters torrentFiltersFromJson(Map<String, dynamic> json) {
+  return TorrentManualSearchFilters(
     exactEpisodeOnly: _boolValue(json['exactEpisodeOnly'], true),
     sameSeasonOnly: _boolValue(json['sameSeasonOnly'], true),
     preferredLanguageOnly: _boolValue(json['preferredLanguageOnly'], true),
     sort: _enumValue(
-      NyaaManualSearchSort.values,
+      TorrentManualSearchSort.values,
       json['sort'],
-      NyaaManualSearchSort.smart,
+      TorrentManualSearchSort.smart,
     ),
     resolutions: _enumSet(Resolution.values, json['resolutions'], const {}),
     languageSignals: _enumSet(
-      NyaaLanguageSignal.values,
+      TorrentLanguageSignal.values,
       json['languageSignals'],
       const {},
     ),
     batchMode: _enumValue(
-      NyaaBatchMode.values,
+      TorrentBatchMode.values,
       json['batchMode'],
-      NyaaBatchMode.any,
+      TorrentBatchMode.any,
     ),
     minSeeders: _nonNegativeIntValue(json['minSeeders'], 0),
     minSizeBytes: _nullableNonNegativeIntValue(json['minSizeBytes']),
@@ -1277,15 +1216,4 @@ List<T> _enumList<T extends Enum>(
 Set<T> _enumSet<T extends Enum>(List<T> values, Object? raw, Set<T> fallback) {
   if (raw is! List) return fallback;
   return _enumList(values, raw, fallback.toList()).toSet();
-}
-
-List<AnimeSource> _normalizedSourcePriority(List<AnimeSource> priority) {
-  final normalized = <AnimeSource>[];
-  for (final source in priority) {
-    if (!normalized.contains(source)) normalized.add(source);
-  }
-  for (final source in SourcePreferences.defaultPriority) {
-    if (!normalized.contains(source)) normalized.add(source);
-  }
-  return normalized;
 }

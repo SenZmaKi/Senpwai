@@ -1,135 +1,92 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:senpwai/extensions/source_catalog.dart';
 import 'package:senpwai/settings/settings.dart';
-import 'package:senpwai/downloads/models.dart';
-import 'package:senpwai/ui/pages/anime_page/anime_source_ui.dart';
+import 'package:senpwai/ui/components/source_icon.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_controls.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
 
+/// Per-source limits. Each source starts at the limit its extension declares.
 class SourceParallelismSettings extends StatelessWidget {
   final AppSettings settings;
   final AppSettingsNotifier notifier;
+  final List<SourceInfo> sources;
   final String? searchQuery;
 
   const SourceParallelismSettings({
     super.key,
     required this.settings,
     required this.notifier,
+    required this.sources,
     this.searchQuery,
   });
 
   @override
   Widget build(BuildContext context) {
-    final sources = settings.sources;
+    final overrides = settings.sources.requestConcurrency;
     return SettingsGroupCard(
       title: 'Request Parallelism',
       icon: Icons.multiple_stop_rounded,
-      description: 'Control how many source operations may run at once',
+      description:
+          'How many requests and episodes each source handles at once. '
+          'Extensions set safe defaults.',
       searchQuery: searchQuery,
-      searchTerms: const [
-        'AnimeHeaven concurrent parallel requests',
-        'AnimePahe concurrent parallel requests',
-        'Kwik concurrent temporary browser link resolution',
-        'Nyaa concurrent parallel searches',
-        'TokyoInsider concurrent parallel requests',
+      searchTerms: [
+        for (final source in sources)
+          '${source.name} concurrent parallel requests',
       ],
       children: [
-        _ConcurrencyTile(
-          iconAsset: AnimeSource.animeheaven.iconAsset,
-          title: 'AnimeHeaven',
-          subtitle: 'Download-link lookups and file checks',
-          value: sources.animeHeavenRequestConcurrency,
-          recommendedMaximum:
-              SourcePreferences.recommendedAnimeHeavenRequestConcurrency,
-          searchQuery: searchQuery,
-          onSubmitted: notifier.setAnimeHeavenRequestConcurrency,
-        ),
-        _ConcurrencyTile(
-          iconAsset: AnimeSource.animepahe.iconAsset,
-          title: 'AnimePahe',
-          subtitle: 'Episode pages, link lookups, and file checks',
-          value: sources.animePaheRequestConcurrency,
-          recommendedMaximum: SourcePreferences.recommendedRequestConcurrency,
-          searchQuery: searchQuery,
-          onSubmitted: notifier.setAnimePaheRequestConcurrency,
-        ),
-        _ConcurrencyTile(
-          iconAsset: 'assets/images/kwik-icon.png',
-          title: 'Kwik resolution',
-          subtitle: 'AnimePahe download forms using temporary browser sessions',
-          value: sources.kwikRequestConcurrency,
-          recommendedMaximum:
-              SourcePreferences.recommendedKwikRequestConcurrency,
-          warnsAboutMemory: true,
-          searchQuery: searchQuery,
-          onSubmitted: notifier.setKwikRequestConcurrency,
-        ),
-        _ConcurrencyTile(
-          iconAsset: AnimeSource.nyaa.iconAsset,
-          title: 'Nyaa',
-          subtitle: 'Native torrent search requests',
-          value: sources.nyaaRequestConcurrency,
-          recommendedMaximum:
-              SourcePreferences.recommendedNyaaRequestConcurrency,
-          searchQuery: searchQuery,
-          onSubmitted: notifier.setNyaaRequestConcurrency,
-        ),
-        _ConcurrencyTile(
-          iconAsset: AnimeSource.tokyoinsider.iconAsset,
-          title: 'TokyoInsider',
-          subtitle: 'Episode-page fetches and file checks',
-          value: sources.tokyoInsiderRequestConcurrency,
-          recommendedMaximum: SourcePreferences.recommendedRequestConcurrency,
-          searchQuery: searchQuery,
-          onSubmitted: notifier.setTokyoInsiderRequestConcurrency,
-        ),
+        if (sources.isEmpty)
+          SettingsTile(
+            icon: Icons.extension_off_outlined,
+            title: 'No sources installed',
+            subtitle: 'Install extensions to configure their limits',
+            searchQuery: searchQuery,
+          ),
+        for (final source in sources)
+          _ConcurrencyTile(
+            source: source,
+            value: overrides[source.id] ?? source.defaultConcurrency,
+            customized: overrides.containsKey(source.id),
+            searchQuery: searchQuery,
+            onSubmitted: (value) => notifier.setSourceRequestConcurrency(
+              source.id,
+              value == source.defaultConcurrency ? null : value,
+            ),
+          ),
       ],
     );
   }
 }
 
 class _ConcurrencyTile extends StatelessWidget {
-  final String iconAsset;
-  final String title;
-  final String subtitle;
+  final SourceInfo source;
   final int value;
-  final int recommendedMaximum;
-  final bool warnsAboutMemory;
+  final bool customized;
   final String? searchQuery;
   final Future<void> Function(int value) onSubmitted;
 
   const _ConcurrencyTile({
-    required this.iconAsset,
-    required this.title,
-    required this.subtitle,
+    required this.source,
     required this.value,
-    required this.recommendedMaximum,
-    this.warnsAboutMemory = false,
+    required this.customized,
     required this.searchQuery,
     required this.onSubmitted,
   });
 
   @override
   Widget build(BuildContext context) {
-    final exceedsRecommendation = value > recommendedMaximum;
+    final aboveDefault = value > source.defaultConcurrency;
     return SettingsTile(
-      leadingWidget: ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: Image.asset(
-          iconAsset,
-          width: 20,
-          height: 20,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Icon(Icons.public, size: 20),
-        ),
-      ),
-      title: title,
-      titleSuffix: exceedsRecommendation
+      leadingWidget: SourceIcon(source: source, size: 20),
+      title: source.name,
+      titleSuffix: aboveDefault
           ? Tooltip(
-              message: warnsAboutMemory
-                  ? 'This may trigger rate limits or blocking and use significantly more memory.'
-                  : 'This may trigger rate limits or temporary source blocking.',
+              message: source.usesBrowser
+                  ? 'This may trigger rate limits or blocking and use '
+                        'significantly more memory.'
+                  : 'This may trigger rate limits or temporary blocking.',
               child: Icon(
                 Icons.warning_amber_rounded,
                 size: 17,
@@ -137,12 +94,11 @@ class _ConcurrencyTile extends StatelessWidget {
               ),
             )
           : null,
-      subtitle: exceedsRecommendation
-          ? warnsAboutMemory
-                ? '$subtitle. More than $recommendedMaximum workers may trigger rate limits or blocking and increase memory usage.'
-                : '$subtitle. High parallelism may trigger rate limits or temporary blocking.'
-          : subtitle,
-      keywords: '$title concurrency parallel simultaneous requests workers',
+      subtitle: customized
+          ? 'Custom · extension default ${source.defaultConcurrency}'
+          : 'Extension default',
+      keywords:
+          '${source.name} concurrency parallel simultaneous requests workers',
       searchQuery: searchQuery,
       trailing: NumberSettingField(
         value: value,

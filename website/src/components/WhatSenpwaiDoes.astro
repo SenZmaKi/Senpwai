@@ -6,7 +6,6 @@ import {
   Wrench,
   Waypoints,
   Globe2,
-  Share2,
   CalendarSync,
   Target,
   Sliders,
@@ -24,27 +23,19 @@ import {
   PauseCircle,
   Gauge,
   Bell,
+  Puzzle,
+  ShieldCheck,
 } from 'lucide-astro';
-import { Image } from 'astro:assets';
-import animeHeavenIcon from '../assets/images/animeheaven-icon.webp';
-import animePaheIcon from '../assets/images/animepahe-icon.webp';
-import nyaaIcon from '../assets/images/nyaa-icon.webp';
-import tokyoInsiderIcon from '../assets/images/tokyoinsider-icon.webp';
 
 const features = [
   {
-    icon: Waypoints,
-    title: 'Multiple sources',
-    logos: [
-      { src: animeHeavenIcon, alt: 'AnimeHeaven' },
-      { src: nyaaIcon, alt: 'Nyaa' },
-      { src: animePaheIcon, alt: 'AnimePahe' },
-      { src: tokyoInsiderIcon, alt: 'TokyoInsider' },
-    ],
+    icon: Puzzle,
+    title: 'Bring your own sources',
     items: [
-      { icon: Globe2, label: 'Direct HTTP & web downloads' },
-      { icon: Share2, label: 'High quality torrent streams' },
-      { icon: Sliders, label: 'Choose your preferred download source' },
+      { icon: Waypoints, label: 'Install sources from extension repositories you choose' },
+      { icon: ShieldCheck, label: 'Sandboxed extensions reach only the hosts they declare' },
+      { icon: Globe2, label: 'Direct HTTP and BitTorrent downloads' },
+      { icon: Sliders, label: 'Rank sources and pick one per anime' },
     ],
   },
   {
@@ -76,7 +67,6 @@ const features = [
   {
     icon: Target,
     title: 'Precision torrent matching',
-    logos: [{ src: nyaaIcon, alt: 'Nyaa' }],
     items: [
       { icon: Boxes, label: 'Matches single episodes & full batch releases' },
       { icon: SlidersHorizontal, label: 'Matches quality & dual-audio options' },
@@ -110,16 +100,6 @@ const features = [
             <div class="icon-box">
               <MainIcon size={20} class="icon-svg" aria-hidden="true" />
             </div>
-            {feature.logos && (
-              <div class="source-badges" aria-label="Download sources">
-                {feature.logos.map((logo) => (
-                  <span class="source-badge" title={logo.alt}>
-                    <Image src={logo.src} alt={logo.alt} width={15} height={15} densities={[1, 2]} />
-                    <span>{logo.alt}</span>
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
 
           <h3 class="card-title">{feature.title}</h3>

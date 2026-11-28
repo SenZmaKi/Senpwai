@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:senpwai/downloads/models.dart';
+import 'package:senpwai/extensions/extensions_notifier.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_failure.dart';
@@ -45,18 +45,18 @@ class _BrowserFailurePromptState extends ConsumerState<BrowserFailurePrompt> {
 
   Future<void> _prompt(BrowserFailure failure) async {
     if (_prompting || _declined || !mounted) return;
-    final enabled = ref
-        .read(AppSettingsNotifier.provider)
+    final preferences = ref.read(AppSettingsNotifier.provider).sources;
+    final browserSources = ref
+        .read(ExtensionsNotifier.provider)
+        .catalog
         .sources
-        .enabledSources;
-    final browserSources = AnimeSource.values
-        .where((s) => s.usesBrowserTransport && enabled.contains(s))
+        .where((s) => s.usesBrowser && preferences.isEnabled(s.id))
         .toList();
     if (browserSources.isEmpty) return;
 
     _prompting = true;
     try {
-      final names = browserSources.map((s) => s.label).join(' and ');
+      final names = browserSources.map((s) => s.name).join(' and ');
       final disable = await showConfirmDialog(
         context,
         title: 'Built-in browser failed to open',
@@ -79,18 +79,10 @@ class _BrowserFailurePromptState extends ConsumerState<BrowserFailurePrompt> {
         _declined = true;
         return;
       }
-      final current = ref
-          .read(AppSettingsNotifier.provider)
-          .sources
-          .enabledSources;
-      final remaining = current.difference(browserSources.toSet());
-      await ref
-          .read(AppSettingsNotifier.provider.notifier)
-          .setEnabledSources(
-            remaining.isEmpty
-                ? SourcePreferences.defaultEnabledSources
-                : remaining,
-          );
+      final settings = ref.read(AppSettingsNotifier.provider.notifier);
+      for (final source in browserSources) {
+        await settings.setSourceEnabled(source.id, false);
+      }
       if (!mounted) return;
       AppToast.showInfo(context, title: '$names disabled');
     } finally {

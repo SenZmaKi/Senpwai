@@ -130,7 +130,7 @@ class _CacheSettingsSectionState extends ConsumerState<CacheSettingsSection> {
                   subtitle:
                       'Close inactive embedded browser sessions to reduce memory use',
                   keywords:
-                      'browser transport session memory idle timeout animepahe webview',
+                      'browser transport session memory idle timeout webview',
                   searchQuery: sq,
                   trailing: NumberSettingField(
                     value: widget

@@ -17,27 +17,27 @@ void main() {
         browser,
         routingPolicy: BrowserRoutingPolicy()
           ..replaceBrowserOrigins({
-            'animepahe.pw': Uri.parse('https://animepahe.pw/'),
+            'site.example': Uri.parse('https://site.example/'),
           }),
       );
   });
 
   test('upgrades plain HTTP links before choosing the session', () async {
-    final response = await dio.get<String>('http://pahe.win/DXlOl');
+    final response = await dio.get<String>('http://redirect.example/DXlOl');
 
     final request = browser.requests.single;
-    expect(request.uri.toString(), 'https://pahe.win/DXlOl');
-    expect(request.bootstrapUri.toString(), 'https://pahe.win/');
-    expect(response.realUri.toString(), 'https://pahe.win/DXlOl');
+    expect(request.uri.toString(), 'https://redirect.example/DXlOl');
+    expect(request.bootstrapUri.toString(), 'https://redirect.example/');
+    expect(response.realUri.toString(), 'https://redirect.example/DXlOl');
   });
 
   test('keeps HTTPS links and configured origins unchanged', () async {
-    final response = await dio.get<String>('https://animepahe.pw/api?m=x');
+    final response = await dio.get<String>('https://site.example/api?m=x');
 
     final request = browser.requests.single;
-    expect(request.uri.toString(), 'https://animepahe.pw/api?m=x');
-    expect(request.bootstrapUri.toString(), 'https://animepahe.pw/');
-    expect(response.realUri.toString(), 'https://animepahe.pw/api?m=x');
+    expect(request.uri.toString(), 'https://site.example/api?m=x');
+    expect(request.bootstrapUri.toString(), 'https://site.example/');
+    expect(response.realUri.toString(), 'https://site.example/api?m=x');
   });
 }
 

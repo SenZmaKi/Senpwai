@@ -22,18 +22,22 @@ typedef _EpisodeLinks = ({
 class ExtensionDownloadPlanner {
   final ExtensionSourceClient _source;
 
-  /// The queue still identifies sources by [AnimeSource]; extension sources
-  /// borrow the slot of the built-in source they replace.
-  final AnimeSource jobSource;
+  /// The source jobs are recorded under.
+  final SourceId jobSource;
   final DownloadTargetPlanner _targetPlanner;
+
+  /// Overrides the manifest's `maxConcurrentEpisodes`.
+  final int? maxConcurrentEpisodes;
 
   ExtensionDownloadPlanner(
     this._source, {
     required this.jobSource,
+    this.maxConcurrentEpisodes,
     DownloadTargetPlanner? targetPlanner,
   }) : _targetPlanner = targetPlanner ?? const DownloadTargetPlanner();
 
-  int get _concurrency => _source.source.maxConcurrentEpisodes;
+  int get _concurrency =>
+      maxConcurrentEpisodes ?? _source.source.maxConcurrentEpisodes;
 
   Future<PreparedDownloadBatch> plan({
     required DownloadRequest request,
@@ -314,7 +318,6 @@ class ExtensionDownloadPlanner {
         resolution: resolution?.name,
         language: link.audio?.name,
         linkLocator: link.id,
-        extensionSource: _source.key,
       ),
       source: jobSource,
       animeTitle: request.anime.title.display,

@@ -22,7 +22,10 @@ class JsExtensionRegistry {
     if (!await directory.exists()) return JsExtensionRegistry(const []);
     final extensions = <String, JsExtension>{};
     await for (final entry in directory.list()) {
-      if (entry is! Directory) continue;
+      // Dot folders hold the installer's staging and backups.
+      if (entry is! Directory || path.basename(entry.path).startsWith('.')) {
+        continue;
+      }
       try {
         final extension = await _read(entry);
         if (extensions.containsKey(extension.manifest.id)) continue;
@@ -37,7 +40,9 @@ class JsExtensionRegistry {
     return JsExtensionRegistry(extensions.values.toList());
   }
 
-  static Future<JsExtension> _read(Directory directory) async {
+  /// The manifest of the extension installed in [directory], which must be
+  /// named after its id.
+  static Future<ExtensionManifest> readManifest(Directory directory) async {
     final manifestJson = await File(
       path.join(directory.path, 'manifest.json'),
     ).readAsString();
@@ -49,6 +54,11 @@ class JsExtensionRegistry {
         'Directory ${path.basename(directory.path)} holds ${manifest.id}',
       );
     }
+    return manifest;
+  }
+
+  static Future<JsExtension> _read(Directory directory) async {
+    final manifest = await readManifest(directory);
     final bundle = await File(
       path.join(directory.path, 'index.js'),
     ).readAsString();
