@@ -41,55 +41,33 @@ void testParseSearchIncludesTrustedAndRemakeRows() {
   final results = nyaa.parseSearchResultsHtml(html);
 
   expect(results, hasLength(2));
-  expect(results.first.filename, contains('Tongari Boushi no Atelier - 01'));
+  expect(results.first.title, contains('Tongari Boushi no Atelier - 01'));
   expect(results.first.seeders, 1013);
-  expect(results.last.filename, contains('[ASW]'));
-  expect(results.last.torrentFileUrl, 'https://nyaa.si/download/2.torrent');
+  expect(results.last.title, contains('[ASW]'));
+  expect(results.last.torrentUrl, 'https://nyaa.si/download/2.torrent');
 }
 
 Future<void> testSearch() async {
-  final source = nyaa.Source.getInstance();
-  final results = await source.search(
-    params: nyaa.SearchParams(term: "My Hero Academia", page: 1),
-  );
+  final results = await nyaa.Source.getInstance().search("My Hero Academia");
 
-  expect(results.items.length, greaterThan(0));
-  expect(results.currentPage, 1);
-  expect(results.perPage, nyaa.Constants.resultsPerPage);
-
-  // Verify results have required fields
-  final firstResult = results.items.first;
-  expect(firstResult.filename, isNotEmpty);
-  expect(firstResult.torrentFileUrl, isNotEmpty);
+  expect(results.length, greaterThan(0));
+  final firstResult = results.first;
+  expect(firstResult.title, isNotEmpty);
+  expect(firstResult.torrentUrl, isNotEmpty);
   expect(firstResult.magnetUrl, isNotEmpty);
   expect(firstResult.sizeBytes, greaterThan(0));
   expect(firstResult.seeders, greaterThanOrEqualTo(0));
   expect(firstResult.leechers, greaterThanOrEqualTo(0));
-  expect(firstResult.torrentFileDownloadCount, greaterThanOrEqualTo(0));
-}
-
-Future<void> testSearchPagination() async {
-  final source = nyaa.Source.getInstance();
-  final results = await source.search(
-    params: nyaa.SearchParams(term: "My Hero Academia", page: 1),
-  );
-
-  expect(results.items.length, greaterThan(0));
-  expect(results.fetchNextPage, isNotNull);
-
-  final results2 = await results.fetchNextPage!();
-  expect(results2.items.length, greaterThan(0));
-  expect(results2.currentPage, results.currentPage + 1);
+  expect(firstResult.downloads, greaterThanOrEqualTo(0));
 }
 
 Future<void> testSearchNoResults() async {
-  final source = nyaa.Source.getInstance();
-  final results = await source.search(
-    params: nyaa.SearchParams(term: "xyznonexistentanimexyz12345", page: 1),
+  final results = await nyaa.Source.getInstance().search(
+    "xyznonexistentanimexyz12345",
   );
 
   // Should return empty list, not throw
-  expect(results.items.length, 0);
+  expect(results, isEmpty);
 }
 
 void main() {
@@ -102,6 +80,5 @@ void main() {
     testParseSearchIncludesTrustedAndRemakeRows,
   );
   test("nyaa.search", testSearch);
-  test("nyaa.searchPagination", testSearchPagination);
   test("nyaa.searchNoResults", testSearchNoResults);
 }

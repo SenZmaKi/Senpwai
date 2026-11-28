@@ -5,6 +5,7 @@ import 'package:senpwai/extensions/js/js_prelude.dart';
 /// it at the test server.
 ExtensionManifest fixtureManifest({
   List<String> hosts = const ['127.0.0.1'],
+  List<String> capabilities = const [],
 }) => ExtensionManifest.fromJson({
   'id': 'fixture',
   'name': 'Fixture',
@@ -12,7 +13,12 @@ ExtensionManifest fixtureManifest({
   'apiVersion': jsExtensionApiVersion,
   'hosts': hosts,
   'sources': [
-    {'id': 'site', 'name': 'Fixture Site', 'maxConcurrentEpisodes': 2},
+    {
+      'id': 'site',
+      'name': 'Fixture Site',
+      'maxConcurrentEpisodes': 2,
+      'capabilities': capabilities,
+    },
   ],
   'settings': [
     {

@@ -1,4 +1,4 @@
-import 'package:senpwai/sources/nyaa.dart' as nyaa;
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/sources/shared/matcher/nyaa.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 
@@ -166,7 +166,7 @@ class NyaaEpisodeResolutionIssue {
 }
 
 class NyaaManualSearchCandidate {
-  final nyaa.AnimeResult result;
+  final TorrentResult result;
   final int? parsedEpisodeNumber;
   final int? parsedSeasonNumber;
   final Resolution? resolution;

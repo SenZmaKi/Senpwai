@@ -79,16 +79,16 @@ void main() {
       ''');
 
       expect(results, hasLength(3));
-      expect(results[0].filename, '[Group] Frieren - 01 [1080p]');
-      expect(results[0].torrentFileUrl, 'https://nyaa.si/download/1.torrent');
+      expect(results[0].title, '[Group] Frieren - 01 [1080p]');
+      expect(results[0].torrentUrl, 'https://nyaa.si/download/1.torrent');
       expect(results[0].magnetUrl, startsWith('magnet:?xt='));
       expect(results[0].sizeBytes, 1610612736);
       expect(results[1].sizeBytes, 512 * 1024 * 1024);
       expect(results[2].sizeBytes, 2 * 1024);
       expect(results[0].seeders, 20);
       expect(results[0].leechers, 3);
-      expect(results[0].torrentFileDownloadCount, 99);
-      expect(results[0].dateAdded.millisecondsSinceEpoch, 1700000000000);
+      expect(results[0].downloads, 99);
+      expect(results[0].publishedAt.millisecondsSinceEpoch, 1700000000000);
     });
 
     test('ignores categories other than English-translated anime', () {

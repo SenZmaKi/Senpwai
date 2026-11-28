@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
 import 'package:senpwai/shared/log.dart';
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/sources/nyaa.dart' as nyaa;
 import 'package:senpwai/sources/shared/fuzzy.dart';
 import 'package:senpwai/sources/shared/shared.dart';
@@ -26,7 +27,7 @@ class NyaaMatchParams {
 class ScoredNyaaResult {
   final double score;
   final Resolution resolution;
-  final nyaa.AnimeResult result;
+  final TorrentResult result;
   final bool isCompleteSeason;
   final String searchQuery;
   final bool isBroadSearch;
@@ -42,7 +43,7 @@ class ScoredNyaaResult {
 
   @override
   String toString() =>
-      'ScoredNyaaResult(filename: ${result.filename}, score: $score, '
+      'ScoredNyaaResult(filename: ${result.title}, score: $score, '
       'resolution: $resolution, isCompleteSeason: $isCompleteSeason, '
       'searchQuery: $searchQuery)';
 }
@@ -218,7 +219,7 @@ List<String> buildNyaaBroadEpisodeSearchTerms(String title) {
 // ─── Validation ──────────────────────────────────────────────────────────────
 
 typedef _Candidate = ({
-  nyaa.AnimeResult result,
+  TorrentResult result,
   Resolution resolution,
   bool isCompleteSeason,
   String searchQuery,
@@ -327,18 +328,15 @@ List<ScoredNyaaResult> _scoreAndSort({
 // ─── Matcher ─────────────────────────────────────────────────────────────────
 
 class NyaaMatcher {
-  final nyaa.Source _source;
+  final TorrentSearch _source;
   final bool strictSearchErrors;
 
-  NyaaMatcher({nyaa.Source? source, this.strictSearchErrors = false})
+  NyaaMatcher({TorrentSearch? source, this.strictSearchErrors = false})
     : _source = source ?? nyaa.Source.getInstance();
 
-  Future<List<nyaa.AnimeResult>> _search(String term, int anilistId) async {
+  Future<List<TorrentResult>> _search(String term, int anilistId) async {
     try {
-      final pagination = await _source.search(
-        params: nyaa.SearchParams(term: term, page: 1),
-      );
-      return pagination.items;
+      return await _source.search(term);
     } catch (e) {
       _log.warningWithMetadata(
         "Nyaa search failed",
@@ -369,9 +367,9 @@ class NyaaMatcher {
     );
     for (final searched in searchedResults) {
       for (final result in searched.results) {
-        if (!seenUrls.add(result.magnetUrl)) continue;
+        if (!seenUrls.add(result.torrentUrl)) continue;
         if (result.seeders == 0) continue;
-        final parsed = anitomy_parser.parseFilename(result.filename);
+        final parsed = anitomy_parser.parseFilename(result.title);
         final validated = _validateParsed(
           parsed: parsed,
           titleCandidates: titleCandidates,
@@ -484,9 +482,9 @@ class NyaaMatcher {
       );
       for (final searched in searchedResults) {
         for (final result in searched.results) {
-          if (!seenUrls.add(result.magnetUrl)) continue;
+          if (!seenUrls.add(result.torrentUrl)) continue;
           if (result.seeders == 0) continue;
-          final parsed = anitomy_parser.parseFilename(result.filename);
+          final parsed = anitomy_parser.parseFilename(result.title);
           final validated = _validateParsed(
             parsed: parsed,
             titleCandidates: titleCandidates,
@@ -551,9 +549,9 @@ class NyaaMatcher {
     );
     for (final searched in searchedResults) {
       for (final result in searched.results) {
-        if (!seenUrls.add(result.magnetUrl)) continue;
+        if (!seenUrls.add(result.torrentUrl)) continue;
         if (result.seeders == 0) continue;
-        final parsed = anitomy_parser.parseFilename(result.filename);
+        final parsed = anitomy_parser.parseFilename(result.title);
         final parsedTitle = parsed.title;
         final resolution = parsed.resolution;
         if (parsedTitle == null || resolution == null) continue;

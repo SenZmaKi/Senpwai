@@ -3,6 +3,7 @@ import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' show parse;
 import 'package:logging/logging.dart';
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/shared/net/net.dart';
 import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/shared/source_directory/source_directory.dart';
@@ -10,52 +11,14 @@ import 'package:senpwai/shared/shared.dart' as shared;
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/performance_trace.dart';
 import 'package:senpwai/sources/shared/shared.dart';
-import 'package:senpwai/shared/shared.dart';
 
 final log = Logger('senpwai.anime.sources.nyaa');
 
-class SearchParams {
-  String term;
-  int page;
-
-  SearchParams({required this.term, required this.page});
-
-  @override
-  String toString() => 'SearchParams(term: $term, page: $page)';
-}
-
 class Constants {
   static String get baseUrl => SourceDirectory.instance.nyaa.baseUrl;
-  static const resultsPerPage = 75;
 }
 
-class AnimeResult {
-  String filename;
-  String torrentFileUrl;
-  String magnetUrl;
-  int sizeBytes;
-  DateTime dateAdded;
-  int seeders;
-  int leechers;
-  int torrentFileDownloadCount;
-
-  AnimeResult({
-    required this.filename,
-    required this.torrentFileUrl,
-    required this.magnetUrl,
-    required this.sizeBytes,
-    required this.dateAdded,
-    required this.seeders,
-    required this.leechers,
-    required this.torrentFileDownloadCount,
-  });
-
-  @override
-  String toString() =>
-      'AnimeResult(filename: $filename, torrentFileUrl: $torrentFileUrl, magnetUrl: $magnetUrl, sizeBytes: $sizeBytes, dateAdded: $dateAdded, seeders: $seeders, leechers: $leechers, torrentFileDownloadCount: $torrentFileDownloadCount)';
-}
-
-class Source {
+class Source implements TorrentSearch {
   final Dio _dio;
   static final Source _instance = Source._internal();
 
@@ -63,16 +26,13 @@ class Source {
 
   static Source getInstance() => _instance;
 
-  Future<Pagination<List<AnimeResult>>> search({
-    required SearchParams params,
-  }) async {
+  /// The first page, most seeded first.
+  @override
+  Future<List<TorrentResult>> search(String term) async {
     await SourceDirectory.waitForRefresh();
-    final term = params.term;
-    final page = params.page;
-
     final response = await _dio.get(
       Constants.baseUrl,
-      queryParameters: {"q": term, "s": "seeders", "o": "desc", "p": page},
+      queryParameters: {"q": term, "s": "seeders", "o": "desc", "p": 1},
       options: Options(
         extra: NetConfig.getInstance()
             .buildCacheOptions(
@@ -85,65 +45,16 @@ class Source {
     final htmlPage = traceSync(
       'nyaa.parse_html',
       () => parseHtml(response.data),
-      arguments: {'term': term, 'page': page},
+      arguments: {'term': term},
     );
-    final results = traceSync(
+    return traceSync(
       'nyaa.parse_results',
       () => _parseSearchResults(htmlPage),
-      arguments: {'term': term, 'page': page},
-    );
-    final pagination = _buildPagination(
-      params: params,
-      results: results,
-      htmlPage: htmlPage,
-    );
-    return pagination;
-  }
-
-  Pagination<List<AnimeResult>> _buildPagination({
-    required SearchParams params,
-    required List<AnimeResult> results,
-    required Document htmlPage,
-  }) {
-    if (results.isEmpty) {
-      return Pagination(
-        currentPage: params.page,
-        items: results,
-        perPage: Constants.resultsPerPage,
-        fetchNextPage: null,
-        totalPages: 0,
-      );
-    }
-
-    // Get the second-to-last pagination link for total pages.
-    // When all results fit on one page Nyaa renders no pagination element.
-    final paginationItems = htmlPage.querySelectorAll("ul.pagination > li");
-    if (paginationItems.length < 2) {
-      return Pagination(
-        currentPage: params.page,
-        items: results,
-        perPage: Constants.resultsPerPage,
-        fetchNextPage: null,
-        totalPages: 1,
-      );
-    }
-    final totalPagesStr = paginationItems[paginationItems.length - 2].text;
-    final totalPages = int.parse(totalPagesStr);
-    final fetchNextPage = params.page < totalPages
-        ? () => search(
-            params: SearchParams(term: params.term, page: params.page + 1),
-          )
-        : null;
-    return Pagination(
-      perPage: Constants.resultsPerPage,
-      currentPage: params.page,
-      items: results,
-      totalPages: totalPages,
-      fetchNextPage: fetchNextPage,
+      arguments: {'term': term},
     );
   }
 
-  static List<AnimeResult> _parseSearchResults(Document htmlPage) {
+  static List<TorrentResult> _parseSearchResults(Document htmlPage) {
     final malformedReasons = <String, int>{};
 
     void recordMalformed(String reason) {
@@ -156,7 +67,7 @@ class Source {
               el.querySelector("td > a")?.attributes["title"] ==
               "Anime - English-translated",
         )
-        .map<AnimeResult?>((el) {
+        .map<TorrentResult?>((el) {
           final tds = el.querySelectorAll("td");
           if (tds.length < 8) {
             recordMalformed('missing columns');
@@ -208,15 +119,15 @@ class Source {
             torrentFileDownloadCountStr,
           );
 
-          return AnimeResult(
-            filename: filename,
-            torrentFileUrl: torrentFileUrl,
+          return TorrentResult(
+            title: filename,
+            torrentUrl: torrentFileUrl,
             magnetUrl: magnetUrl,
             sizeBytes: sizeBytes,
-            dateAdded: dateAdded,
+            publishedAt: dateAdded,
             seeders: seeders,
             leechers: leechers,
-            torrentFileDownloadCount: torrentFileDownloadCount,
+            downloads: torrentFileDownloadCount,
           );
         })
         .nonNulls
@@ -253,5 +164,5 @@ class Source {
 Iterable<Element> _animeEnglishTranslatedRows(Document htmlPage) =>
     htmlPage.querySelectorAll("table tbody tr");
 
-List<AnimeResult> parseSearchResultsHtml(String html) =>
+List<TorrentResult> parseSearchResultsHtml(String html) =>
     Source._parseSearchResults(parse(html));

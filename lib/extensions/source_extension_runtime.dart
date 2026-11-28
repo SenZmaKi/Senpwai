@@ -105,6 +105,7 @@ const _extensionSlots = {
   AnimeSource.animeheaven: 'animeheaven/animeheaven',
   AnimeSource.animepahe: 'animepahe/animepahe',
   AnimeSource.tokyoinsider: 'tokyoinsider/tokyoinsider',
+  AnimeSource.nyaa: 'nyaa/nyaa',
 };
 
 /// Runs the built-in sources in the current isolate. An installed extension
@@ -132,7 +133,10 @@ class LocalExtensionHost implements ExtensionHost {
     final registry = extensions ?? JsExtensionRegistry(const []);
     final extensionSources = {
       for (final MapEntry(key: slot, value: key) in _extensionSlots.entries)
-        if (registry.source(key) case final source?) slot: source,
+        if (registry.source(key) case final source?
+            // A torrent index only fits the torrent slot, and vice versa.
+            when source.source.searchesTorrents == (slot == AnimeSource.nyaa))
+          slot: source,
     };
     return LocalExtensionHost._(
       registry,

@@ -163,7 +163,7 @@ class JsExtension {
       if (implemented == null) {
         throw FormatException('Source ${source.id} was not registered');
       }
-      final missing = requiredSourceOperations.difference(implemented);
+      final missing = source.requiredOperations.difference(implemented);
       if (missing.isNotEmpty) {
         throw FormatException('Source ${source.id} is missing $missing');
       }

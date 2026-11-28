@@ -45,7 +45,7 @@ void main() {
         "Best Nyaa season match for $label",
         metadata: {
           "anilistTitle": anime.title.display,
-          "filename": best.result.filename,
+          "filename": best.result.title,
           "score": best.score,
           "resolution": best.resolution.toString(),
           "seeders": best.result.seeders,
@@ -97,7 +97,7 @@ void main() {
         "Best Nyaa movie match for $label",
         metadata: {
           "anilistTitle": anime.title.display,
-          "filename": best.result.filename,
+          "filename": best.result.title,
           "score": best.score,
           "resolution": best.resolution.toString(),
           "seeders": best.result.seeders,
@@ -154,7 +154,7 @@ void main() {
             "anilistTitle": anime.title.display,
             "matchCount": epMatch.matches.length,
             "topFilename": epMatch.matches.isNotEmpty
-                ? epMatch.matches.first.result.filename
+                ? epMatch.matches.first.result.title
                 : null,
             "topScore": epMatch.matches.isNotEmpty
                 ? epMatch.matches.first.score

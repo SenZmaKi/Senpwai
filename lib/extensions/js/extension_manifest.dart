@@ -2,12 +2,17 @@ import 'dart:io';
 
 import 'package:senpwai/extensions/js/js_prelude.dart';
 
-/// Operations every source implements.
+/// Marks a source that searches a torrent index instead of listing episodes;
+/// the app picks torrents and files from what `searchTorrents` returns.
+const torrentSearchCapability = 'torrentSearch';
+
+/// Operations every episode source implements. `details` (alternative
+/// titles for matching) and `resolveLink` (a direct URL for a link without
+/// one) are optional.
 const requiredSourceOperations = {'search', 'episodes', 'links'};
 
-/// Operations a source may implement. `details` adds alternative titles for
-/// matching; `resolveLink` turns a link without a `url` into a direct one.
-const optionalSourceOperations = {'details', 'resolveLink'};
+/// Operations every torrent source implements.
+const requiredTorrentOperations = {'searchTorrents'};
 
 /// An extension's `manifest.json`. It is read without running any code, so
 /// everything the host must enforce or show before loading lives here.
@@ -183,6 +188,11 @@ class ExtensionSourceManifest {
 
   /// How many episodes are resolved at once while planning.
   final int maxConcurrentEpisodes;
+
+  bool get searchesTorrents => capabilities.contains(torrentSearchCapability);
+
+  Set<String> get requiredOperations =>
+      searchesTorrents ? requiredTorrentOperations : requiredSourceOperations;
 
   const ExtensionSourceManifest({
     required this.id,

@@ -39,7 +39,7 @@ class TorrentMetaData {
       languageLabel: c.languageSignal.label,
       seeders: c.result.seeders,
       sizeBytes: c.result.sizeBytes,
-      dateAdded: c.result.dateAdded,
+      dateAdded: c.result.publishedAt,
       matchesRequestedEpisode: c.matchesRequestedEpisode,
     );
   }

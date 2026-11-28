@@ -238,7 +238,8 @@ TypeScript declarations in `docs/extension-api.d.ts`. Keep both in sync with
 
 AnimeHeaven: commit `0887e78` (app) and `df682b1` (extensions repo).
 TokyoInsider: commit `97c6c21` (app) and `3163363` (extensions repo).
-AnimePahe: committed with browser modes, form-session pooling and year/season ranking.
+AnimePahe: commit `52ba07e` (app) and `fdbb61a` (extensions repo).
+Nyaa: committed with torrent sources.
 
 ### Extension repository (local for now)
 
@@ -266,6 +267,13 @@ AnimePahe: committed with browser modes, form-session pooling and year/season ra
     reverse + rot13 + base64 + XOR.
   - Link ids are file names. Quality and audio come from
     `ctx.media.parseFileNames`.
+- Nyaa:
+  - A torrent source (`capabilities: ["torrentSearch"]`) that implements
+    only `searchTorrents`. It reads the first page sorted by seeders and
+    keeps only "Anime - English-translated" rows.
+  - Each search takes two batched round trips: the rows with field specs,
+    then every row's cells in parallel. `:nth-child` is unreliable in Dart's
+    `html` package, so it isn't used.
 - AnimePahe:
   - `animepahe.pw`, `pahe.win` and `kwik.cx` are all browser hosts.
   - Anime ids are AnimePahe's numeric ids, because sessions rotate. The
@@ -286,7 +294,7 @@ AnimePahe: committed with browser modes, form-session pooling and year/season ra
 
 - `_extensionSlots` in `source_extension_runtime.dart` maps built-in slots to
   extension source keys (`<extension>/<source>`): `animeheaven/animeheaven`,
-  `animepahe/animepahe` and `tokyoinsider/tokyoinsider`.
+  `animepahe/animepahe`, `tokyoinsider/tokyoinsider` and `nyaa/nyaa`.
 - `LocalExtensionHost` passes the installed ones as `extensionSources` to
   `DownloadSourceResolver` (which uses `ExtensionSourceResolver`) and to
   `AnimeDownloadCoordinator` (which uses `ExtensionDownloadPlanner`).
@@ -313,6 +321,22 @@ AnimePahe: committed with browser modes, form-session pooling and year/season ra
   `ExtensionSourceResolver` ranks title-eligible matches by same year, then
   same season, then score, then title length, which ports the AnimePahe
   matcher's ordering.
+- **Torrent sources:**
+  - `lib/downloads/torrent_search.dart` defines `TorrentResult` (title,
+    torrentUrl, magnetUrl?, sizeBytes, publishedAt, seeders, leechers,
+    downloads?) and the `TorrentSearch` interface. The built-in `nyaa.Source`
+    and `ExtensionTorrentSearch` implement it, and `nyaa.AnimeResult` and
+    `Pagination` are gone from the Nyaa path.
+  - `NyaaMatcher`, `NyaaDownloadSourceResolver` and `NyaaDownloadPlanner`
+    take a `TorrentSearch`. Search terms, scoring, `.torrent` inspection,
+    season packs, movies and the manual review stay in the app.
+  - Duplicates are now dropped by `torrentUrl` instead of the magnet, which
+    is optional.
+  - The torrent capability decides the required operations
+    (`ExtensionSourceManifest.requiredOperations`).
+  - A torrent source only fills the torrent slot (`nyaa/nyaa`), and episode
+    sources only fill the others. Torrent sources never get an
+    `ExtensionDownloadPlanner`.
 - **New host primitive:** `ctx.media.parseFileNames(names)` runs the app's
   anitomy parser, plus `parseResolution`, in one round trip. It returns
   title, season, episode, resolution and audio.
@@ -342,6 +366,13 @@ AnimePahe: committed with browser modes, form-session pooling and year/season ra
   it with the built-in source running in a second worker. The macOS run
   doesn't forward the app's output, so progress and failures go to
   `integration_test.log` in the app's support folder.
+- **Nyaa:** `installed_extension_test.dart` installs `nyaa` too. Against the
+  live site through the production worker, the extension produced:
+  - a match for Frieren
+  - the same manual-review candidates (titles, URLs, sizes and smart scores)
+  - the same planned torrents, sizes and episode files as the built-in index
+  The planners run one after the other, because together they draw a 429
+  from Nyaa. 7/7 passed.
 - **Downloads aren't part of these tests.** Planning already probes each
   resolved URL (size and file name), and the download layer has its own
   tests, so the e2e tests stop once the direct link resolves and refreshes.
@@ -389,9 +420,9 @@ AnimePahe: committed with browser modes, form-session pooling and year/season ra
 
 Numbers match the step numbers used above.
 
-3. **Port the sources to JS.** AnimeHeaven, TokyoInsider and AnimePahe are
-   done. Nyaa remains; consider an adapter for Hayase / Seanime torrent
-   extensions instead of a port of our own.
+3. **Port the sources to JS.** All four are done. A Hayase or Seanime
+   torrent-extension adapter would sit beside the Nyaa extension, behind the
+   same `TorrentSearch` interface.
    Then do the final migration commit: delete the Dart sources, planners,
    matchers, per-source tests, `Object` match dispatch and every source name,
    and move the tests to the extensions repo.

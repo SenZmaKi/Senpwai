@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:senpwai/anilist/anilist.dart';
 import 'package:senpwai/downloads/models.dart';
+import 'package:senpwai/downloads/nyaa_recovery.dart';
 import 'package:senpwai/downloads/planners/animeheaven.dart';
+import 'package:senpwai/downloads/planners/nyaa.dart';
 import 'package:senpwai/downloads/source_resolver/animeheaven.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/js/extension_source.dart';
@@ -29,7 +31,7 @@ const _frierenAnilistId = 154587;
 void main() {
   final extensions = Platform.environment['SENPWAI_EXTENSIONS'];
   group(
-    'installed AnimeHeaven extension',
+    'installed extensions',
     skip: extensions == null ? 'Set SENPWAI_EXTENSIONS' : null,
     () {
       late AnilistAnime frieren;
@@ -38,17 +40,17 @@ void main() {
 
       setUpAll(() async {
         await setupTestApp();
-        final installed = Directory(
-          path.join(
-            AppPersistence.paths.extensionsDirectory.path,
-            'animeheaven',
-          ),
-        );
-        await installed.create(recursive: true);
-        for (final file in ['manifest.json', 'index.js']) {
-          await File(
-            path.join(extensions!, 'animeheaven', file),
-          ).copy(path.join(installed.path, file));
+        // The worker loads extensions once, on its first call.
+        for (final id in ['animeheaven', 'nyaa']) {
+          final installed = Directory(
+            path.join(AppPersistence.paths.extensionsDirectory.path, id),
+          );
+          await installed.create(recursive: true);
+          for (final file in ['manifest.json', 'index.js']) {
+            await File(
+              path.join(extensions!, id, file),
+            ).copy(path.join(installed.path, file));
+          }
         }
         frieren = (await AnilistUnauthenticatedClient().getAnimeById(
           _frierenAnilistId,
@@ -63,9 +65,10 @@ void main() {
         Resolution resolution = Resolution.res1080p,
         Language language = Language.japanese,
         bool allowAudioFallback = true,
+        AnimeSource source = AnimeSource.animeheaven,
       }) => DownloadRequest(
         anime: frieren,
-        source: AnimeSource.animeheaven,
+        source: source,
         startEpisode: episodes.first,
         endEpisode: episodes.last,
         episodeNumbers: episodes,
@@ -174,6 +177,68 @@ void main() {
         final refreshed = await ExtensionHost.instance.refreshHttp(job);
         expect(_fileKey(refreshed), _fileKey(job));
         expect(refreshed.totalBytes, job.totalBytes);
+      });
+
+      // Nyaa results move with seeders, so the extension and the built-in
+      // index are queried close together.
+      group('Nyaa', () {
+        const nyaaOnly = SourcePreferences(enabledSources: {AnimeSource.nyaa});
+
+        test('matches through the extension', () async {
+          final resolved = await ExtensionHost.instance.resolveSource(
+            frieren,
+            AnimeSource.nyaa,
+            nyaaOnly,
+          );
+          expect(resolved.isMatched, isTrue, reason: resolved.error);
+        });
+
+        test(
+          'finds the same manual candidates as the built-in index',
+          () async {
+            final nyaaRequest = request([8], source: AnimeSource.nyaa);
+            const query = 'Sousou no Frieren 08';
+            final (fromExtension, builtIn) = await (
+              ExtensionHost.instance.searchNyaaManualCandidates(
+                request: nyaaRequest,
+                episodeNumber: 8,
+                query: query,
+              ),
+              NyaaDownloadPlanner().searchManualCandidates(
+                request: nyaaRequest,
+                episodeNumber: 8,
+                query: query,
+              ),
+            ).wait;
+            String describe(NyaaManualSearchCandidate candidate) =>
+                '${candidate.result.title} ${candidate.result.torrentUrl} '
+                '${candidate.result.sizeBytes} ${candidate.smartScore}';
+            expect(fromExtension, isNotEmpty);
+            expect(
+              fromExtension.map(describe).toSet(),
+              builtIn.map(describe).toSet(),
+            );
+          },
+        );
+
+        test('plans the same torrents as the built-in index', () async {
+          final nyaaRequest = request([8, 9], source: AnimeSource.nyaa);
+          // In turn: running both at once doubles the load and Nyaa answers
+          // 429 to some searches.
+          final fromExtension = await ExtensionHost.instance.plan(
+            request: nyaaRequest,
+          );
+          final builtIn = await NyaaDownloadPlanner().plan(nyaaRequest);
+          List<String> describe(PreparedDownloadBatch batch) => [
+            for (final job in batch.jobs.cast<PreparedTorrentDownloadJob>())
+              '${job.torrentName} ${job.totalBytes} '
+                  '${job.selectedFilePaths.map(path.basename).join(',')}',
+            for (final issue in batch.nyaaEpisodeIssues)
+              'issue ${issue.episodeNumber}',
+          ];
+          expect(describe(fromExtension), isNotEmpty);
+          expect(describe(fromExtension), describe(builtIn));
+        });
       });
     },
   );

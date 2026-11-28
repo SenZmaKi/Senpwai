@@ -10,6 +10,7 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/torrent_network_settings.dart';
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/downloads/nyaa_recovery.dart';
 import 'package:senpwai/downloads/target_path_planner.dart';
 import 'package:senpwai/shared/net/net.dart';
@@ -63,15 +64,15 @@ const _maxCandidateInspections = 15;
 class NyaaDownloadPlanner {
   final NyaaMatcher _matcher;
   final Dio _dio;
-  final nyaa.Source _source;
+  final TorrentSearch _source;
   final DownloadTargetPlanner _targetPlanner;
 
   NyaaDownloadPlanner({
     NyaaMatcher? matcher,
     Dio? dio,
-    nyaa.Source? source,
+    TorrentSearch? source,
     DownloadTargetPlanner? targetPlanner,
-  }) : _matcher = matcher ?? NyaaMatcher(),
+  }) : _matcher = matcher ?? NyaaMatcher(source: source),
        _dio = dio ?? GlobalDio.getInstance(),
        _source = source ?? nyaa.Source.getInstance(),
        _targetPlanner = targetPlanner ?? const DownloadTargetPlanner();
@@ -337,16 +338,14 @@ class NyaaDownloadPlanner {
     final normalizedQuery = query.trim();
     if (normalizedQuery.isEmpty) return const [];
 
-    final results = await _source.search(
-      params: nyaa.SearchParams(term: normalizedQuery, page: 1),
-    );
+    final results = await _source.search(normalizedQuery);
     final desiredSeason = anitomy_parser
         .parseFilename(request.anime.title.display)
         .season;
     final titleCandidates = expandNyaaTitleCandidates(
       request.anime.title.toTitleCandidates(),
     );
-    final manualCandidates = results.items
+    final manualCandidates = results
         .where((candidate) => candidate.seeders > 0)
         .map(
           (candidate) => _buildManualSearchCandidate(
@@ -377,7 +376,7 @@ class NyaaDownloadPlanner {
             b.result.seeders.compareTo(a.result.seeders),
       NyaaManualSearchSort.newest =>
         (NyaaManualSearchCandidate a, NyaaManualSearchCandidate b) =>
-            b.result.dateAdded.compareTo(a.result.dateAdded),
+            b.result.publishedAt.compareTo(a.result.publishedAt),
       NyaaManualSearchSort.size =>
         (NyaaManualSearchCandidate a, NyaaManualSearchCandidate b) =>
             b.result.sizeBytes.compareTo(a.result.sizeBytes),
@@ -420,9 +419,7 @@ class NyaaDownloadPlanner {
     required List<ScoredNyaaResult> candidates,
   }) async {
     for (final candidate in candidates.take(_maxCandidateInspections)) {
-      final torrentData = await _fetchTorrentData(
-        candidate.result.torrentFileUrl,
-      );
+      final torrentData = await _fetchTorrentData(candidate.result.torrentUrl);
       final matchedFile = await _inspectMovieTorrentData(
         anime: anime,
         torrentData: torrentData,
@@ -448,7 +445,7 @@ class NyaaDownloadPlanner {
         destinationDirectory: request.downloadFolder,
         totalBytes: matchedFile.entry.size,
         torrentData: torrentData,
-        torrentName: candidate.result.filename,
+        torrentName: candidate.result.title,
         selectedFileIndices: [matchedFile.entry.index],
         selectedFilePaths: [targetFilePath],
         renamedFilePaths: {matchedFile.entry.index: plannedTarget.fileName},
@@ -468,9 +465,7 @@ class NyaaDownloadPlanner {
   }) async {
     _BatchTorrentPlan? bestPartialPlan;
     for (final candidate in candidates.take(_maxCandidateInspections)) {
-      final torrentData = await _fetchTorrentData(
-        candidate.result.torrentFileUrl,
-      );
+      final torrentData = await _fetchTorrentData(candidate.result.torrentUrl);
       final inspected = await _inspectTorrentData(
         anime: request.anime,
         torrentData: torrentData,
@@ -507,11 +502,11 @@ class NyaaDownloadPlanner {
         job: PreparedTorrentDownloadJob(
           source: AnimeSource.nyaa,
           animeTitle: request.anime.title.display,
-          displayTitle: candidate.result.filename,
+          displayTitle: candidate.result.title,
           destinationDirectory: request.downloadFolder,
           totalBytes: inspected.totalSelectedBytes,
           torrentData: torrentData,
-          torrentName: candidate.result.filename,
+          torrentName: candidate.result.title,
           selectedFileIndices: selectedFileIndices,
           selectedFilePaths: selectedFilePaths,
           renamedFilePaths: renamedFilePaths,
@@ -575,9 +570,7 @@ class NyaaDownloadPlanner {
     required int episodeNumber,
     required ScoredNyaaResult candidate,
   }) async {
-    final torrentData = await _fetchTorrentData(
-      candidate.result.torrentFileUrl,
-    );
+    final torrentData = await _fetchTorrentData(candidate.result.torrentUrl);
     final inspected = await _inspectTorrentData(
       anime: anime,
       torrentData: torrentData,
@@ -608,7 +601,7 @@ class NyaaDownloadPlanner {
       destinationDirectory: request.downloadFolder,
       totalBytes: mappedFile.entry.size,
       torrentData: torrentData,
-      torrentName: candidate.result.filename,
+      torrentName: candidate.result.title,
       selectedFileIndices: [mappedFile.entry.index],
       selectedFilePaths: [targetFilePath],
       renamedFilePaths: {mappedFile.entry.index: plannedTarget.fileName},
@@ -668,7 +661,7 @@ class NyaaDownloadPlanner {
         anime.title.toTitleCandidates(),
       );
       final torrentParsed = anitomy_parser.parseFilename(
-        candidate.result.filename,
+        candidate.result.title,
       );
       final candidateFilesByEpisode = <int, List<_MatchedTorrentFile>>{};
 
@@ -774,7 +767,7 @@ class NyaaDownloadPlanner {
         anime.title.toTitleCandidates(),
       );
       final torrentParsed = anitomy_parser.parseFilename(
-        candidate.result.filename,
+        candidate.result.title,
       );
       _MatchedTorrentFile? bestTitleMatch;
       _MatchedTorrentFile? bestVideoFallback;
@@ -897,9 +890,9 @@ class NyaaDownloadPlanner {
     List<ScoredNyaaResult> secondary,
   ) {
     final merged = <ScoredNyaaResult>[];
-    final seenMagnetUrls = <String>{};
+    final seenTorrentUrls = <String>{};
     for (final candidate in [...primary, ...secondary]) {
-      if (!seenMagnetUrls.add(candidate.result.magnetUrl)) continue;
+      if (!seenTorrentUrls.add(candidate.result.torrentUrl)) continue;
       merged.add(candidate);
     }
     return merged;
@@ -911,7 +904,7 @@ class NyaaDownloadPlanner {
     List<int> batchEpisodeNumbers = const [],
     Map<int, int> batchEpisodeFileSizes = const {},
   }) {
-    final parsed = anitomy_parser.parseFilename(candidate.result.filename);
+    final parsed = anitomy_parser.parseFilename(candidate.result.title);
     return TorrentReviewMetadata(
       episodeNumber: episodeNumber,
       resolution: candidate.resolution,
@@ -966,12 +959,12 @@ class NyaaDownloadPlanner {
   NyaaManualSearchCandidate _buildManualSearchCandidate({
     required DownloadRequest request,
     required int episodeNumber,
-    required nyaa.AnimeResult candidate,
+    required TorrentResult candidate,
     required int? desiredSeason,
     required List<String> titleCandidates,
     required String searchQuery,
   }) {
-    final parsed = anitomy_parser.parseFilename(candidate.filename);
+    final parsed = anitomy_parser.parseFilename(candidate.title);
     final languageSignal = classifyNyaaLanguageSignal(parsed);
     final parsedEpisodeNumber = parsed.episode;
     final parsedSeasonNumber = parsed.season;

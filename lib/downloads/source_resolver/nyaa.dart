@@ -4,6 +4,7 @@ import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
 import 'package:senpwai/sources/shared/fuzzy.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/source_resolver/shared.dart';
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/sources/nyaa.dart' as nyaa;
 import 'package:senpwai/sources/shared/matcher/nyaa.dart';
@@ -13,11 +14,13 @@ final _log = Logger('senpwai.downloads.source_resolver.nyaa');
 
 class NyaaDownloadSourceResolver {
   final NyaaMatcher _matcher;
-  final nyaa.Source _source;
+  final TorrentSearch _source;
 
-  NyaaDownloadSourceResolver({NyaaMatcher? matcher, nyaa.Source? source})
-    : _matcher = matcher ?? NyaaMatcher(strictSearchErrors: true),
-      _source = source ?? nyaa.Source.getInstance();
+  /// [source] defaults to the built-in index.
+  NyaaDownloadSourceResolver({TorrentSearch? source, NyaaMatcher? matcher})
+    : _source = source ?? nyaa.Source.getInstance(),
+      _matcher =
+          matcher ?? NyaaMatcher(source: source, strictSearchErrors: true);
 
   Future<SourceMatchState<bool>> resolve(AnilistAnimeBase anime) async {
     try {
@@ -48,18 +51,12 @@ class NyaaDownloadSourceResolver {
         );
       }
       final resultPages = await Future.wait(
-        expandedCandidates
-            .take(4)
-            .map(
-              (term) => _source.search(
-                params: nyaa.SearchParams(term: term, page: 1),
-              ),
-            ),
+        expandedCandidates.take(4).map((term) => _source.search(term)),
       );
       final titleCandidates = anime.title.toTitleCandidates();
       final hasMatch = resultPages.any(
-        (page) => page.items.any((result) {
-          final title = anitomy_parser.parseFilename(result.filename).title;
+        (results) => results.any((result) {
+          final title = anitomy_parser.parseFilename(result.title).title;
           return title != null &&
               titleCandidates.any(
                 (candidate) =>

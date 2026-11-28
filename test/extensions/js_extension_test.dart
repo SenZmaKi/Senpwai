@@ -8,6 +8,7 @@ import 'package:quickjs/quickjs.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/js/extension_manifest.dart';
+import 'package:senpwai/extensions/js/extension_source.dart';
 import 'package:senpwai/extensions/js/js_extension.dart';
 import 'package:senpwai/extensions/js/js_host_api.dart';
 import 'package:senpwai/shared/net/request_cancellation_scope.dart';
@@ -309,6 +310,71 @@ void main() {
     );
     expect(caller.isCancelled, isTrue);
     expect(caller.cancelError?.error, 'Browser verification closed.');
+  });
+
+  group('torrent sources', () {
+    JsExtension torrentExtension(String bundle) {
+      extension.dispose();
+      final manifest = fixtureManifest(capabilities: ['torrentSearch']);
+      return JsExtension(
+        manifest: manifest,
+        bundle: bundle,
+        host: JsHostApi(manifest, dio: Dio.new),
+      );
+    }
+
+    String searching(String torrentUrl) =>
+        '''
+registerExtension({ sources: { site: {
+  searchTorrents: (query) => [{
+    title: '[Group] ' + query + ' - 01 (1080p).mkv',
+    torrentUrl: '$torrentUrl',
+    sizeBytes: 1024,
+    publishedAt: 1700000000000,
+    seeders: 3,
+    leechers: 1,
+  }],
+} } });
+''';
+
+    test('only need searchTorrents', () async {
+      extension = torrentExtension(
+        searching('https://index.example/1.torrent'),
+      );
+      final search = ExtensionTorrentSearch(
+        ExtensionSourceClient(extension, extension.manifest.sources.single),
+      );
+      final results = await search.search('Show');
+      expect(results.single.title, '[Group] Show - 01 (1080p).mkv');
+      expect(results.single.torrentUrl, 'https://index.example/1.torrent');
+      expect(results.single.publishedAt.millisecondsSinceEpoch, 1700000000000);
+      expect(results.single.magnetUrl, isNull);
+    });
+
+    test('refuse torrent URLs that are not downloadable', () async {
+      extension = torrentExtension(searching('http://192.168.1.2/1.torrent'));
+      final search = ExtensionTorrentSearch(
+        ExtensionSourceClient(extension, extension.manifest.sources.single),
+      );
+      await expectLater(search.search('Show'), throwsA(isA<SourceException>()));
+    });
+
+    test('must implement searchTorrents', () async {
+      extension = torrentExtension(
+        'registerExtension({sources: {site: {search() {}, episodes() {}, '
+        'links() {}}}})',
+      );
+      expect(
+        () => extension.operations('site'),
+        throwsA(
+          isA<ExtensionHostException>().having(
+            (e) => e.message,
+            'message',
+            contains('searchTorrents'),
+          ),
+        ),
+      );
+    });
   });
 
   group('manifest', () {

@@ -27,11 +27,13 @@ class AnimeDownloadCoordinator {
   }) : _extensionPlanners = {
          for (final MapEntry(key: slot, value: source)
              in extensionSources.entries)
-           slot: ExtensionDownloadPlanner(
-             source,
-             jobSource: slot,
-             targetPlanner: targetPlanner,
-           ),
+           // Torrent indexes feed the torrent planner instead.
+           if (!source.source.searchesTorrents)
+             slot: ExtensionDownloadPlanner(
+               source,
+               jobSource: slot,
+               targetPlanner: targetPlanner,
+             ),
        },
        _animeheavenPlanner =
            animeheavenPlanner ??
@@ -43,7 +45,14 @@ class AnimeDownloadCoordinator {
            tokyoinsiderPlanner ??
            TokyoInsiderDownloadPlanner(targetPlanner: targetPlanner),
        _nyaaPlanner =
-           nyaaPlanner ?? NyaaDownloadPlanner(targetPlanner: targetPlanner),
+           nyaaPlanner ??
+           NyaaDownloadPlanner(
+             targetPlanner: targetPlanner,
+             source: switch (extensionSources[AnimeSource.nyaa]) {
+               final source? => ExtensionTorrentSearch(source),
+               null => null,
+             },
+           ),
        assert(
          animeheavenPlanner == null || targetPlanner == null,
          'Provide targetPlanner through animeheavenPlanner when overriding it.',

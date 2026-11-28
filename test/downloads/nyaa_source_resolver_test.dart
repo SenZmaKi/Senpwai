@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/anilist/enums.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/source_resolver/nyaa.dart';
@@ -6,10 +7,8 @@ import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/downloads/anime_download_session.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/settings/settings.dart';
-import 'package:senpwai/sources/nyaa.dart' as nyaa;
 import 'package:senpwai/sources/shared/matcher/nyaa.dart';
 import 'package:senpwai/sources/shared/shared.dart';
-import 'package:senpwai/shared/shared.dart' show Pagination;
 
 import '../support/support.dart';
 
@@ -33,7 +32,7 @@ void main() {
           title: AnilistTitle(romaji: 'Death Note'),
           genres: [],
         );
-        source.filename = '[Group] Naruto - 01 [1080p].mkv';
+        source.title = '[Group] Naruto - 01 [1080p].mkv';
         final unrelated = await resolver.resolve(anime);
         expect(unrelated.noMatch, isTrue);
         final unrelatedMatches = await allSources.resolveAll(anime);
@@ -45,7 +44,7 @@ void main() {
           ).isSourceAvailable(AnimeSource.nyaa),
           isFalse,
         );
-        source.filename = '[Group] Death Note - 01 [1080p].mkv';
+        source.title = '[Group] Death Note - 01 [1080p].mkv';
         expect((await resolver.resolve(anime)).isMatched, isTrue);
         final matchingSources = await allSources.resolveAll(anime);
         expect(
@@ -94,15 +93,15 @@ AnilistAnime _movie() => const AnilistAnime(
 );
 
 ScoredNyaaResult _scoredMovieResult() => ScoredNyaaResult(
-  result: nyaa.AnimeResult(
-    filename: '[Judas] Kimi no Na wa (Your Name) [BD 1080p] (Movie)',
-    torrentFileUrl: 'https://nyaa.si/download/1.torrent',
+  result: TorrentResult(
+    title: '[Judas] Kimi no Na wa (Your Name) [BD 1080p] (Movie)',
+    torrentUrl: 'https://nyaa.si/download/1.torrent',
     magnetUrl: 'magnet:?xt=urn:btih:1',
     sizeBytes: 1024,
-    dateAdded: DateTime(2026),
+    publishedAt: DateTime(2026),
     seeders: 1,
     leechers: 0,
-    torrentFileDownloadCount: 1,
+    downloads: 1,
   ),
   score: 1,
   resolution: Resolution.res1080p,
@@ -124,30 +123,19 @@ class _FakeNyaaMatcher extends NyaaMatcher {
   }
 }
 
-class _FakeSource implements nyaa.Source {
-  String filename = '';
+class _FakeSource implements TorrentSearch {
+  String title = '';
   @override
-  Future<Pagination<List<nyaa.AnimeResult>>> search({
-    required nyaa.SearchParams params,
-  }) async => Pagination(
-    currentPage: 1,
-    totalPages: 1,
-    perPage: 75,
-    fetchNextPage: null,
-    items: [
-      nyaa.AnimeResult(
-        filename: filename,
-        torrentFileUrl: 'https://nyaa.si/download/1.torrent',
-        magnetUrl: 'magnet:?xt=urn:btih:1',
-        sizeBytes: 1024,
-        dateAdded: DateTime(2026),
-        seeders: 1,
-        leechers: 0,
-        torrentFileDownloadCount: 1,
-      ),
-    ],
-  );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Future<List<TorrentResult>> search(String query) async => [
+    TorrentResult(
+      title: title,
+      torrentUrl: 'https://nyaa.si/download/1.torrent',
+      magnetUrl: 'magnet:?xt=urn:btih:1',
+      sizeBytes: 1024,
+      publishedAt: DateTime(2026),
+      seeders: 1,
+      leechers: 0,
+      downloads: 1,
+    ),
+  ];
 }

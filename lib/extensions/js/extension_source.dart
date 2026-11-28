@@ -1,3 +1,4 @@
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/extensions/js/extension_manifest.dart';
 import 'package:senpwai/extensions/js/js_extension.dart';
 import 'package:senpwai/sources/shared/shared.dart';
@@ -228,6 +229,31 @@ class ExtensionSourceClient {
     return direct;
   }
 
+  /// The first page of torrents matching [query]. Torrent URLs must be
+  /// downloadable, like any download URL.
+  Future<List<TorrentResult>> searchTorrents(String query) async =>
+      _rows(await _invoke('searchTorrents', [query]), _torrent);
+
+  TorrentResult _torrent(Object? value) {
+    final json = _object(value, 'torrent');
+    final url = _required<String>(json, 'torrentUrl');
+    final uri = Uri.tryParse(url);
+    if (uri == null || !extension.manifest.allowsDownloadUri(uri)) {
+      throw _invalid('torrent', '$url is not a downloadable URL');
+    }
+    final published = _required<num>(json, 'publishedAt');
+    return TorrentResult(
+      title: _required<String>(json, 'title'),
+      torrentUrl: url,
+      magnetUrl: _optional<String>(json, 'magnet'),
+      sizeBytes: _required<int>(json, 'sizeBytes'),
+      publishedAt: DateTime.fromMillisecondsSinceEpoch(published.toInt()),
+      seeders: _required<int>(json, 'seeders'),
+      leechers: _required<int>(json, 'leechers'),
+      downloads: _optional<int>(json, 'downloads'),
+    );
+  }
+
   Future<Object?> _invoke(String op, List<Object?> args) =>
       extension.invoke(source.id, op, args);
 
@@ -235,6 +261,18 @@ class ExtensionSourceClient {
     if (value is! List) throw _invalid(source.id, 'expected a list');
     return value.map(parse).toList();
   }
+}
+
+/// A torrent index provided by an extension source with the
+/// `torrentSearch` capability.
+class ExtensionTorrentSearch implements TorrentSearch {
+  final ExtensionSourceClient source;
+
+  const ExtensionTorrentSearch(this.source);
+
+  @override
+  Future<List<TorrentResult>> search(String query) =>
+      source.searchTorrents(query);
 }
 
 SourceException _invalid(String what, String problem) => SourceException(

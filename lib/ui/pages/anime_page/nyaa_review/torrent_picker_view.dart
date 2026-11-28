@@ -260,7 +260,7 @@ class _TorrentPickerViewState extends State<TorrentPickerView> {
         itemBuilder: (context, index) {
           final candidate = filtered[index];
           final isCurrent =
-              candidate.result.filename == widget.currentTorrentFilename;
+              candidate.result.title == widget.currentTorrentFilename;
           return TorrentCandidateTile(
             candidate: candidate,
             isSelecting: identical(candidate, _planningCandidate),

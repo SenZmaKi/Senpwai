@@ -65,7 +65,7 @@ class DownloadSourceResolver {
       AnimeSource.animeheaven => await _resolveAnimeheaven(anime),
       AnimeSource.animepahe => await _resolveAnimepahe(anime),
       AnimeSource.tokyoinsider => await _resolveTokyoinsider(anime),
-      AnimeSource.nyaa => await _nyaaResolver.resolve(anime),
+      AnimeSource.nyaa => await _resolveNyaa(anime),
     };
   }
 
@@ -75,6 +75,14 @@ class DownloadSourceResolver {
     final source? => ExtensionSourceResolver(source).resolve(anime),
     null => _animeheavenResolver.resolve(anime),
   };
+
+  Future<SourceMatchState<bool>> _resolveNyaa(AnilistAnimeBase anime) =>
+      switch (extensionSources[AnimeSource.nyaa]) {
+        final source? => NyaaDownloadSourceResolver(
+          source: ExtensionTorrentSearch(source),
+        ).resolve(anime),
+        null => _nyaaResolver.resolve(anime),
+      };
 
   Future<SourceMatchState<AnimepaheSourceMatch>> _resolveAnimepahe(
     AnilistAnimeBase anime,
@@ -128,7 +136,7 @@ class DownloadSourceResolver {
       settings.enabledSources.contains(AnimeSource.nyaa)
           ? traceAsync(
               'anime_sources.nyaa',
-              () => _nyaaResolver.resolve(anime),
+              () => _resolveNyaa(anime),
               arguments: {'anilistId': anime.id},
             )
           : Future.value(

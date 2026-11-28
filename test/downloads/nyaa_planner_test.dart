@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:libtorrent_dart/libtorrent_dart.dart';
 import 'package:senpwai/anilist/enums.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/planners/nyaa.dart';
-import 'package:senpwai/sources/nyaa.dart' as nyaa;
 import 'package:senpwai/sources/shared/matcher/nyaa.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 
@@ -214,15 +214,15 @@ AnilistAnime _series() => const AnilistAnime(
 );
 
 ScoredNyaaResult _scoredResult(String torrentFileUrl) => ScoredNyaaResult(
-  result: nyaa.AnimeResult(
-    filename: "[Judas] Frieren - Beyond Journey's End [BD 1080p] [Dual-Audio]",
-    torrentFileUrl: torrentFileUrl,
+  result: TorrentResult(
+    title: "[Judas] Frieren - Beyond Journey's End [BD 1080p] [Dual-Audio]",
+    torrentUrl: torrentFileUrl,
     magnetUrl: 'magnet:?xt=urn:btih:$torrentFileUrl',
     sizeBytes: 4096,
-    dateAdded: DateTime(2026),
+    publishedAt: DateTime(2026),
     seeders: 1,
     leechers: 0,
-    torrentFileDownloadCount: 1,
+    downloads: 1,
   ),
   score: 1,
   resolution: Resolution.res1080p,

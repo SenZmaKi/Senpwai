@@ -57,7 +57,7 @@ class TorrentCandidateTile extends StatelessWidget {
               ],
               Expanded(
                 child: Text(
-                  candidate.result.filename,
+                  candidate.result.title,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

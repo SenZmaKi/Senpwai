@@ -52,7 +52,7 @@ The script runs on QuickJS (ES2023). There is no DOM, no `fetch`, no
 | `browserHosts` | Hosts whose requests go through the in-app WebView session, for sites behind browser challenges. Each one must also be in `hosts`. |
 | `hostConcurrency` | Maximum concurrent requests per exact host. |
 | `sources[].maxConcurrentEpisodes` | Episodes resolved at once while planning. Defaults to 5. |
-| `sources[].capabilities` | Feature flags. `torrentSearch` is reserved. |
+| `sources[].capabilities` | Feature flags. `torrentSearch` makes the source a torrent index (see below). |
 | `settings` | `toggle` (bool), `text` (string) or `select` (one of `options`). Values arrive in `ctx.settings`. |
 
 ## index.js
@@ -73,6 +73,34 @@ registerExtension({
 
 Every source in the manifest must be registered with the three required
 operations, and nothing undeclared may be registered.
+
+### Torrent sources
+
+A source with the `torrentSearch` capability implements only
+`searchTorrents(query, ctx)`:
+
+```js
+registerExtension({
+  sources: {
+    example: {
+      async searchTorrents(query, ctx) {}, // required
+    },
+  },
+});
+```
+
+It returns the first page of results as
+`{ title, torrentUrl, magnet?, sizeBytes, publishedAt, seeders, leechers, downloads? }`.
+
+- `title` is the release name. The app parses it for title, episode,
+  quality and audio.
+- `torrentUrl` must be a downloadable URL. The app fetches the `.torrent`
+  file to see which files it holds, and the URL identifies the result.
+- `publishedAt` is in milliseconds since the epoch.
+
+The app builds the queries from the anime's titles, scores and filters the
+results, picks season packs or episode files, and runs the manual review. The
+extension only searches.
 
 ### Data shapes
 

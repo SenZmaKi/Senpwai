@@ -72,9 +72,24 @@ interface Details {
   altTitles: string[];
 }
 
+interface TorrentResult {
+  /** The release name; the app parses it for title, episode, quality and audio. */
+  title: string;
+  /** The `.torrent` file. It must be a downloadable URL and identifies the result. */
+  torrentUrl: string;
+  magnet?: string;
+  sizeBytes: number;
+  /** Milliseconds since the epoch. */
+  publishedAt: number;
+  seeders: number;
+  leechers: number;
+  downloads?: number;
+}
+
 // ── Source ──────────────────────────────────────────────────────────────────
 
-interface Source {
+/** A source that lists episodes and their download links. */
+interface EpisodeSource {
   search(query: string, ctx: Context): Promise<Anime[]> | Anime[];
   details?(anime: Anime, ctx: Context): Promise<Details> | Details;
   episodes(
@@ -85,6 +100,17 @@ interface Source {
   links(anime: Anime, episode: Episode, ctx: Context): Promise<Link[]> | Link[];
   resolveLink?(link: Link, ctx: Context): Promise<ResolvedLink> | ResolvedLink;
 }
+
+/**
+ * A torrent index, declared with the `torrentSearch` capability. The app
+ * builds the queries, scores the results and picks files from the torrents.
+ */
+interface TorrentSource {
+  /** The first page of results for `query`. */
+  searchTorrents(query: string, ctx: Context): Promise<TorrentResult[]> | TorrentResult[];
+}
+
+type Source = EpisodeSource | TorrentSource;
 
 interface ExtensionDefinition {
   /** Keyed by the source ids declared in manifest.json. */
