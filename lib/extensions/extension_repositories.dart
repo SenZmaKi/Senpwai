@@ -76,10 +76,12 @@ class GitHubRepository extends ExtensionRepository {
   static final _sshPattern = RegExp(r'^git@github\.com:([^/]+)/([^/]+)$');
   static final _shorthandPattern = RegExp(r'^([^/\s.:]+)/([^/\s]+)$');
 
-  /// Reads `owner/repo` or a pasted GitHub link: a repository page or any
-  /// page under it, a clone URL (https or ssh) or a raw file URL. Returns
+  /// Reads `owner/repo` or a pasted GitHub link: a repository page, a clone
+  /// URL (https or ssh) or a raw file URL. Links into a folder or a named
+  /// branch become a [UrlRepository] for that folder's raw files, since a
+  /// [GitHubRepository] always reads the root of the default branch. Returns
   /// null for anything else, including links missing the repository name.
-  static GitHubRepository? tryParse(String input) {
+  static ExtensionRepository? tryParse(String input) {
     final text = input.trim();
     final match =
         _sshPattern.firstMatch(text) ?? _shorthandPattern.firstMatch(text);
@@ -87,15 +89,43 @@ class GitHubRepository extends ExtensionRepository {
     final withScheme = text.contains('://') ? text : 'https://$text';
     final uri = Uri.tryParse(withScheme);
     if (uri == null) return null;
-    final host = uri.host.toLowerCase();
-    if (host != 'github.com' &&
-        host != 'www.github.com' &&
-        host != 'raw.githubusercontent.com') {
-      return null;
-    }
     final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     if (segments.length < 2) return null;
-    return _tryCreate(segments[0], segments[1]);
+    final repository = _tryCreate(segments[0], segments[1]);
+    if (repository == null) return null;
+    final (ref, folder) = switch ((
+      uri.host.toLowerCase(),
+      segments.skip(2).toList(),
+    )) {
+      ('github.com' || 'www.github.com', ['tree', final ref, ...final rest]) =>
+        (ref, rest),
+      // A file page: its folder.
+      ('github.com' || 'www.github.com', ['blob', final ref, ...final rest]) =>
+        (ref, rest.isEmpty ? rest : rest.sublist(0, rest.length - 1)),
+      ('github.com' || 'www.github.com', _) => ('HEAD', const <String>[]),
+      ('raw.githubusercontent.com', [final ref, ...final rest]) => (
+        ref,
+        rest.isNotEmpty && rest.last.contains('.')
+            ? rest.sublist(0, rest.length - 1)
+            : rest,
+      ),
+      ('raw.githubusercontent.com', _) => ('HEAD', const <String>[]),
+      _ => (null, const <String>[]),
+    };
+    if (ref == null) return null;
+    if (ref == 'HEAD' && folder.isEmpty) return repository;
+    return UrlRepository.parse(
+      Uri.https(
+        'raw.githubusercontent.com',
+        [
+          repository.owner,
+          repository.repo,
+          ref,
+          ...folder,
+          'index.json',
+        ].join('/'),
+      ).toString(),
+    );
   }
 
   static GitHubRepository? _tryCreate(String owner, String repo) {
@@ -338,6 +368,12 @@ class ExtensionInstaller {
       throw ExtensionRepositoryException(
         '${entry.name} is installed from another repository. Uninstall it '
         'first.',
+      );
+    }
+    if (existing == null && await target.exists()) {
+      throw ExtensionRepositoryException(
+        '${entry.name} was added to the extensions folder by hand. Uninstall '
+        'it first.',
       );
     }
     await extensionsDirectory.create(recursive: true);

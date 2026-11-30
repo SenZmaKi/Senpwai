@@ -89,7 +89,10 @@ Download isolate (desktop) / Android foreground-service engine:
 
 - **Identity:** `SourceId` (an extension type) is `<extension>/<source>`. The
   queue, tracker and settings store it, so a source keeps its identity when
-  its extension is uninstalled, and the UI shows the raw id.
+  its extension is uninstalled, and the UI shows the raw id. Extension ids
+  are unique on disk (folder name = manifest id); source ids only within
+  their extension. Display names aren't unique: the catalog adds the
+  extension's name (or id, if those clash too) to sources sharing a name.
 - **Catalog:** `SourceCatalog` reads the installed manifests on the UI
   isolate, giving name, kind (episodes or torrents), icon path, colour,
   browser use and the default limit. `AppPersistence.sources` holds the

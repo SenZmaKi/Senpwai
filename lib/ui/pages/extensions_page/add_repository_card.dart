@@ -42,31 +42,46 @@ class _AddRepositoryCardState extends ConsumerState<AddRepositoryCard> {
     _previousText[controller] = text;
     // Only react to pastes, so typing a link by hand isn't cut off midway.
     final pasted = text.length - previous.length > 1;
-    final github = pasted ? GitHubRepository.tryParse(text) : null;
-    if (github == null) {
+    final parsed = pasted ? GitHubRepository.tryParse(text) : null;
+    if (parsed == null) {
       if (_notice != null || _error != null) {
         setState(() => _notice = _error = null);
       }
       return;
     }
-    _fill(github);
+    _fill(parsed);
   }
 
-  void _fill(GitHubRepository github) {
-    final switched = _kind != RepositoryKind.github;
-    _owner.text = github.owner;
-    _repo.text = github.repo;
-    _url.clear();
+  /// Fills the fields from a pasted GitHub link: owner and name for a
+  /// repository root, or the raw address for a folder or branch.
+  void _fill(ExtensionRepository parsed) {
+    final kind = parsed is GitHubRepository
+        ? RepositoryKind.github
+        : RepositoryKind.url;
+    final switched = _kind != kind;
+    final (owner, repo, url) = switch (parsed) {
+      GitHubRepository(:final owner, :final repo) => (owner, repo, ''),
+      _ => ('', '', parsed.label),
+    };
+    _owner.text = owner;
+    _repo.text = repo;
+    _url.text = url;
     _previousText
-      ..[_owner] = github.owner
-      ..[_repo] = github.repo
-      ..[_url] = '';
+      ..[_owner] = owner
+      ..[_repo] = repo
+      ..[_url] = url;
     setState(() {
-      _kind = RepositoryKind.github;
+      _kind = kind;
       _error = null;
-      _notice = switched
-          ? 'That\'s a GitHub repository, so we switched to GitHub.'
-          : 'Filled in ${github.label} from the link.';
+      _notice = switch ((kind, switched)) {
+        (RepositoryKind.github, true) =>
+          'That\'s a GitHub repository, so we switched to GitHub.',
+        (RepositoryKind.github, false) =>
+          'Filled in ${parsed.label} from the link.',
+        (RepositoryKind.url, _) =>
+          'That link points into a folder or branch, so we\'ll read it '
+              'from there.',
+      };
     });
   }
 

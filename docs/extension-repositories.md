@@ -18,9 +18,11 @@ installed. Repositories come in two kinds:
 - **URL**: the address of an `index.json`, or of the folder that holds one.
   Files are resolved relative to the index.
 
-Pasting a GitHub link into any field (a repository page or any page under
-it, a clone URL, a raw file URL, or `owner/repo`) fills in the owner and
-name and switches to GitHub if needed.
+Pasting a GitHub link into any field (a repository page, a clone URL, a raw
+file URL, or `owner/repo`) fills in the owner and name and switches to GitHub
+if needed. A link into a folder or a named branch (`…/tree/dev/sub`, a raw
+URL under `main/`) becomes a URL repository for that folder's raw files,
+since a GitHub repository always reads the root of the default branch.
 
 Senpwai has no built-in repositories and no default URL. Trying to download
 with no sources installed opens a short setup guide that links to
@@ -76,8 +78,10 @@ index.json
 - File names are plain names: no folders, no `..`.
 - The manifest is valid (see the manifest section of the API reference), and its
   `id`, `version` and `apiVersion` match the index entry.
-- An extension id installed from one repository can't be overwritten by
-  another repository; uninstall it first.
+- An extension id installed from one repository, or copied into the
+  extensions folder by hand, can't be overwritten by another repository;
+  uninstall it first. Repositories are told apart by their GitHub owner and
+  name or their index URL, never by the extensions they list.
 
 Files are written to a temporary folder and swapped in only when everything
 checks out, so a failed install or update leaves the previous version in

@@ -94,13 +94,37 @@ class SourceCatalog {
         );
       }
     }
+    final nameCounts = <String, int>{};
+    for (final manifest in manifests) {
+      for (final source in manifest.sources) {
+        nameCounts.update(source.name, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+    final extensionNameCounts = <String, int>{};
+    for (final manifest in manifests) {
+      extensionNameCounts.update(
+        manifest.name,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
+    // Sources sharing a name are told apart by their extension's name, or by
+    // its id when the extensions share a name too.
+    String nameOf(ExtensionManifest manifest, ExtensionSourceManifest source) {
+      if (nameCounts[source.name]! == 1) return source.name;
+      final owner = extensionNameCounts[manifest.name]! == 1
+          ? manifest.name
+          : manifest.id;
+      return '${source.name} · $owner';
+    }
+
     return SourceCatalog(
       [
         for (final manifest in manifests)
           for (final source in manifest.sources)
             SourceInfo(
               id: SourceId('${manifest.id}/${source.id}'),
-              name: source.name,
+              name: nameOf(manifest, source),
               kind: source.searchesTorrents
                   ? SourceKind.torrents
                   : SourceKind.episodes,

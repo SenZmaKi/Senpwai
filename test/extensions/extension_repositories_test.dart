@@ -127,26 +127,42 @@ void main() {
       );
     });
 
-    test(
-      'owner/repo and pasted GitHub links yield the owner and repository',
-      () {
-        for (final link in [
-          'https://github.com/someone/exts',
-          'https://github.com/someone/exts.git',
-          'github.com/someone/exts/tree/main/folder',
-          'https://www.github.com/someone/exts?tab=readme',
-          'git@github.com:someone/exts.git',
-          'https://raw.githubusercontent.com/someone/exts/HEAD/index.json',
-          'someone/exts',
-        ]) {
-          expect(GitHubRepository.tryParse(link)?.label, 'someone/exts');
-        }
-        expect(GitHubRepository.tryParse('https://github.com/someone'), null);
-        expect(GitHubRepository.tryParse('https://a.example/x/y'), null);
-        expect(GitHubRepository.tryParse('someone'), null);
-        expect(GitHubRepository.tryParse('a.example/index.json'), null);
-      },
-    );
+    test('owner/repo and GitHub root links yield a GitHub repository', () {
+      for (final link in [
+        'https://github.com/someone/exts',
+        'https://github.com/someone/exts.git',
+        'https://www.github.com/someone/exts?tab=readme',
+        'git@github.com:someone/exts.git',
+        'https://raw.githubusercontent.com/someone/exts/HEAD/index.json',
+        'someone/exts',
+      ]) {
+        final parsed = GitHubRepository.tryParse(link);
+        expect(parsed, isA<GitHubRepository>(), reason: link);
+        expect(parsed?.label, 'someone/exts');
+      }
+      expect(GitHubRepository.tryParse('https://github.com/someone'), null);
+      expect(GitHubRepository.tryParse('https://a.example/x/y'), null);
+      expect(GitHubRepository.tryParse('someone'), null);
+      expect(GitHubRepository.tryParse('a.example/index.json'), null);
+    });
+
+    test('GitHub links into a folder or branch read that folder', () {
+      const raw = 'https://raw.githubusercontent.com/someone/exts';
+      for (final (link, index) in [
+        ('github.com/someone/exts/tree/dev', '$raw/dev/index.json'),
+        ('github.com/someone/exts/tree/main/sub', '$raw/main/sub/index.json'),
+        (
+          'https://github.com/someone/exts/blob/main/sub/index.json',
+          '$raw/main/sub/index.json',
+        ),
+        ('$raw/main/index.json', '$raw/main/index.json'),
+        ('$raw/HEAD/sub/index.json', '$raw/HEAD/sub/index.json'),
+      ]) {
+        final parsed = GitHubRepository.tryParse(link);
+        expect(parsed, isA<UrlRepository>(), reason: link);
+        expect(parsed?.indexUri.toString(), index, reason: link);
+      }
+    });
 
     test('URLs point at an index or the folder holding one', () {
       expect(
@@ -263,6 +279,14 @@ void main() {
         expect(installedVersion(), '1.0.0');
       },
     );
+
+    test('a hand-copied extension is not overwritten', () async {
+      await Directory(path.join(extensions.path, 'example')).create();
+      await expectLater(
+        installer.install(repository, await publish()),
+        throwsA(isA<ExtensionRepositoryException>()),
+      );
+    });
 
     test('uninstalling removes the extension', () async {
       await installer.install(repository, await publish());
