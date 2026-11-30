@@ -5,18 +5,9 @@ import 'package:senpwai/ui/shared/community_links.dart';
 
 const _discordBlurple = Color(0xFF5865F2);
 
-/// Points people at the Discord server to find community extension
-/// repositories, since Senpwai itself doesn't list any.
+/// Points people at the Discord server for help getting set up.
 class DiscordCommunityCallout extends StatelessWidget {
-  final String title;
-  final String message;
-
-  const DiscordCommunityCallout({
-    super.key,
-    this.title = 'Looking for extensions?',
-    this.message =
-        'Ask on the Senpwai Discord which community repositories people use.',
-  });
+  const DiscordCommunityCallout({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -55,14 +46,15 @@ class DiscordCommunityCallout extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      'Need help getting set up?',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      message,
+                      'Join the Senpwai Discord, the community can help you '
+                      'get started.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         height: 1.35,
@@ -85,9 +77,8 @@ class DiscordCommunityCallout extends StatelessWidget {
   }
 }
 
-/// A full-width footer row linking to the Discord server for finding
-/// community extensions, for cards where [DiscordCommunityCallout] would be
-/// too heavy.
+/// A full-width footer row linking to the Discord server for help, for cards
+/// where [DiscordCommunityCallout] would be too heavy.
 class DiscordCommunityLink extends StatelessWidget {
   const DiscordCommunityLink({super.key});
 
@@ -113,7 +104,7 @@ class DiscordCommunityLink extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(text: 'Need extensions? '),
+                    const TextSpan(text: 'Stuck? '),
                     TextSpan(
                       text: 'Ask the community on Discord',
                       style: TextStyle(

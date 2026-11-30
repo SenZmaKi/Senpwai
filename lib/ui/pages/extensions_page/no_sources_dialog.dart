@@ -55,10 +55,10 @@ class _NoSourcesDialog extends StatelessWidget {
               const SizedBox(height: 20),
               const _Step(
                 number: 1,
-                title: 'Find extensions',
+                title: 'Get a repository link',
                 body:
-                    'Extensions are published in repositories, usually on '
-                    'GitHub. The community shares theirs on Discord.',
+                    'Extensions are published by third parties in '
+                    'repositories, usually on GitHub.',
               ),
               const _Step(
                 number: 2,
@@ -74,10 +74,7 @@ class _NoSourcesDialog extends StatelessWidget {
                 last: true,
               ),
               const SizedBox(height: 16),
-              const DiscordCommunityCallout(
-                title: 'Ask the community',
-                message: 'Join the Discord to find community-made extensions.',
-              ),
+              const DiscordCommunityCallout(),
             ],
           ),
         ),

@@ -28,8 +28,7 @@ since a GitHub repository always reads the root of the default branch.
 
 Senpwai has no built-in repositories and no default URL. Trying to download
 with no sources installed opens a short setup guide that links to
-Extensions and to the Discord server, where community repositories are
-shared.
+Extensions and to the Discord server for help getting set up.
 
 ## Layout
 
