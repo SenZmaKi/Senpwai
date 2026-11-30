@@ -7,6 +7,7 @@ import 'package:senpwai/extensions/extensions_notifier.dart';
 import 'package:senpwai/ui/components/confirm_dialog.dart';
 import 'package:senpwai/ui/components/toast.dart';
 import 'package:senpwai/ui/pages/extensions_page/extension_tile.dart';
+import 'package:senpwai/ui/pages/extensions_page/install_all_toast.dart';
 import 'package:senpwai/ui/pages/extensions_page/repository_kind.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
 
@@ -20,6 +21,9 @@ class RepositoryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(ExtensionsNotifier.provider);
     final index = state.indexes[repository.key];
+    final notifier = ref.read(ExtensionsNotifier.provider.notifier);
+    final installable = notifier.installable(repository).length;
+    final busy = state.busy.contains(repository.key);
     final theme = Theme.of(context);
     return SettingsGroupCard(
       title: index?.value?.name ?? repository.label,
@@ -27,13 +31,19 @@ class RepositoryCard extends ConsumerWidget {
       headerTrailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (installable > 1)
+            TextButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => unawaited(_installAll(context, ref)),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: Text('Install all ($installable)'),
+            ),
           RepositoryKindIcon(repository: repository),
           IconButton(
             tooltip: 'Remove repository',
             icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: state.busy.contains(repository.key)
-                ? null
-                : () => _remove(context, ref),
+            onPressed: busy ? null : () => _remove(context, ref),
           ),
         ],
       ),
@@ -136,6 +146,13 @@ class RepositoryCard extends ConsumerWidget {
       'Uninstall',
       () => ref.read(ExtensionsNotifier.provider.notifier).uninstall(entry.id),
     );
+  }
+
+  Future<void> _installAll(BuildContext context, WidgetRef ref) async {
+    final result = await ref
+        .read(ExtensionsNotifier.provider.notifier)
+        .installAll(repository);
+    if (context.mounted) showInstallAllToast(context, repository, result);
   }
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {

@@ -46,7 +46,7 @@ class SourceDropdown extends ConsumerWidget {
         : selected.accent(theme);
     final isLoadingSources = !state.allSourcesResolved;
     final hint = sources.isEmpty
-        ? 'No sources installed · Settings → Extensions'
+        ? 'No sources installed'
         : isLoadingSources
         ? 'Loading sources...'
         : 'No source available';

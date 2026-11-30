@@ -7,7 +7,10 @@ extensions themselves.
 
 ## Adding a repository
 
-Settings → Extensions → Add repository offers two kinds:
+Settings → Extensions → Add extensions adds a repository and installs
+every compatible extension it lists that isn't installed yet. A repository's
+card offers "Install all" when it lists more than one extension that isn't
+installed. Repositories come in two kinds:
 
 - **GitHub** (default): the repository's owner and name. Senpwai reads files
   from the default branch through
@@ -15,7 +18,14 @@ Settings → Extensions → Add repository offers two kinds:
 - **URL**: the address of an `index.json`, or of the folder that holds one.
   Files are resolved relative to the index.
 
-Senpwai has no built-in repositories and no default URL.
+Pasting a GitHub link into any field (a repository page or any page under
+it, a clone URL, a raw file URL, or `owner/repo`) fills in the owner and
+name and switches to GitHub if needed.
+
+Senpwai has no built-in repositories and no default URL. Trying to download
+with no sources installed opens a short setup guide that links to
+Extensions and to the Discord server, where community repositories are
+shared.
 
 ## Layout
 

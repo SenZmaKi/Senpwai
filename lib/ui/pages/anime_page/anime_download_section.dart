@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 import 'package:senpwai/downloads/anime_download_session.dart';
 import 'package:senpwai/downloads/models.dart';
+import 'package:senpwai/extensions/extensions_notifier.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/ui/components/app.dart';
 import 'package:senpwai/ui/components/skip_fillers_control.dart';
@@ -16,6 +17,7 @@ import 'package:senpwai/ui/pages/anime_page/anime_download_button.dart';
 import 'package:senpwai/ui/components/toast.dart';
 import 'package:senpwai/ui/pages/anime_page/torrent_review/torrent_review_sheet.dart';
 import 'package:senpwai/ui/pages/anime_page/download_widgets.dart';
+import 'package:senpwai/ui/pages/extensions_page/no_sources_dialog.dart';
 import 'package:senpwai/ui/shared/responsive.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 
@@ -78,6 +80,9 @@ class _AnimeDownloadSectionState extends ConsumerState<AnimeDownloadSection> {
     final state = widget.pageState;
     final notifier = widget.notifier;
     final mobile = isMobile(context);
+    final noSources = ref.watch(
+      ExtensionsNotifier.provider.select((s) => s.catalog.sources.isEmpty),
+    );
     final canStartDownload =
         state.selectedSource != null &&
         state.hasAvailableEpisodes &&
@@ -90,6 +95,7 @@ class _AnimeDownloadSectionState extends ConsumerState<AnimeDownloadSection> {
       notifier,
       mobile,
       canStartDownload,
+      noSources,
     );
 
     return SliverToBoxAdapter(
@@ -156,6 +162,7 @@ class _AnimeDownloadSectionState extends ConsumerState<AnimeDownloadSection> {
     AnimeDownloadSessionNotifier notifier,
     bool mobile,
     bool canStartDownload,
+    bool noSources,
   ) {
     final folderPicker = Tooltip(
       message: state.downloadFolder ?? 'Choose folder',
@@ -209,9 +216,12 @@ class _AnimeDownloadSectionState extends ConsumerState<AnimeDownloadSection> {
         !state.planningCancellationRequested;
     final downloadButton = AnimeDownloadButton(
       state: state,
-      canStartDownload: canStartDownload,
+      canStartDownload: canStartDownload || noSources,
       canCancelPlanning: canCancelPlanning,
-      onDownload: () => unawaited(_handleDownload(context)),
+      label: noSources ? 'Set up sources' : null,
+      onDownload: noSources
+          ? () => unawaited(showNoSourcesDialog(context))
+          : () => unawaited(_handleDownload(context)),
       onCancelPlanning: () => unawaited(_confirmCancelPlanning()),
     );
 

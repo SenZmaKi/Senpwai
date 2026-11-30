@@ -127,6 +127,27 @@ void main() {
       );
     });
 
+    test(
+      'owner/repo and pasted GitHub links yield the owner and repository',
+      () {
+        for (final link in [
+          'https://github.com/someone/exts',
+          'https://github.com/someone/exts.git',
+          'github.com/someone/exts/tree/main/folder',
+          'https://www.github.com/someone/exts?tab=readme',
+          'git@github.com:someone/exts.git',
+          'https://raw.githubusercontent.com/someone/exts/HEAD/index.json',
+          'someone/exts',
+        ]) {
+          expect(GitHubRepository.tryParse(link)?.label, 'someone/exts');
+        }
+        expect(GitHubRepository.tryParse('https://github.com/someone'), null);
+        expect(GitHubRepository.tryParse('https://a.example/x/y'), null);
+        expect(GitHubRepository.tryParse('someone'), null);
+        expect(GitHubRepository.tryParse('a.example/index.json'), null);
+      },
+    );
+
     test('URLs point at an index or the folder holding one', () {
       expect(
         UrlRepository.parse('https://a.example/x/').indexUri.toString(),

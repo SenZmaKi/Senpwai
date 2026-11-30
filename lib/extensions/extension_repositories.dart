@@ -73,6 +73,39 @@ class GitHubRepository extends ExtensionRepository {
     }
   }
 
+  static final _sshPattern = RegExp(r'^git@github\.com:([^/]+)/([^/]+)$');
+  static final _shorthandPattern = RegExp(r'^([^/\s.:]+)/([^/\s]+)$');
+
+  /// Reads `owner/repo` or a pasted GitHub link: a repository page or any
+  /// page under it, a clone URL (https or ssh) or a raw file URL. Returns
+  /// null for anything else, including links missing the repository name.
+  static GitHubRepository? tryParse(String input) {
+    final text = input.trim();
+    final match =
+        _sshPattern.firstMatch(text) ?? _shorthandPattern.firstMatch(text);
+    if (match != null) return _tryCreate(match[1]!, match[2]!);
+    final withScheme = text.contains('://') ? text : 'https://$text';
+    final uri = Uri.tryParse(withScheme);
+    if (uri == null) return null;
+    final host = uri.host.toLowerCase();
+    if (host != 'github.com' &&
+        host != 'www.github.com' &&
+        host != 'raw.githubusercontent.com') {
+      return null;
+    }
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (segments.length < 2) return null;
+    return _tryCreate(segments[0], segments[1]);
+  }
+
+  static GitHubRepository? _tryCreate(String owner, String repo) {
+    try {
+      return GitHubRepository(owner: owner, repo: repo);
+    } on ExtensionRepositoryException {
+      return null;
+    }
+  }
+
   @override
   String get key => 'github:${owner.toLowerCase()}/${repo.toLowerCase()}';
 

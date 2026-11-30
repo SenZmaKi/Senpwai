@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:senpwai/extensions/extensions_notifier.dart';
 import 'package:senpwai/ui/components/confirm_dialog.dart';
+import 'package:senpwai/ui/components/discord_community_callout.dart';
 import 'package:senpwai/ui/components/toast.dart';
 import 'package:senpwai/ui/pages/extensions_page/add_repository_card.dart';
 import 'package:senpwai/ui/pages/extensions_page/repository_card.dart';
@@ -60,6 +61,8 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
               const _Intro(),
               const SizedBox(height: 16),
               const AddRepositoryCard(),
+              const SizedBox(height: 16),
+              const DiscordCommunityCallout(),
               for (final repository in state.repositories) ...[
                 const SizedBox(height: 16),
                 RepositoryCard(repository: repository),

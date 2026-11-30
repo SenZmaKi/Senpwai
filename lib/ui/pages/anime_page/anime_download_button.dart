@@ -11,6 +11,9 @@ class AnimeDownloadButton extends StatelessWidget {
   final VoidCallback onDownload;
   final VoidCallback onCancelPlanning;
 
+  /// Replaces the session's label, e.g. to prompt setting up sources.
+  final String? label;
+
   const AnimeDownloadButton({
     super.key,
     required this.state,
@@ -18,6 +21,7 @@ class AnimeDownloadButton extends StatelessWidget {
     required this.canCancelPlanning,
     required this.onDownload,
     required this.onCancelPlanning,
+    this.label,
   });
 
   @override
@@ -127,7 +131,7 @@ class AnimeDownloadButton extends StatelessWidget {
               )
             : const Icon(Icons.download_rounded, size: 20),
         label: Text(
-          state.submitButtonLabel,
+          label ?? state.submitButtonLabel,
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         ),
         style: ElevatedButton.styleFrom(

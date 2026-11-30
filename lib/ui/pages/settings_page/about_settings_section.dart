@@ -6,9 +6,9 @@ import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/application_identity.dart';
 import 'package:senpwai/ui/components/toast.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
+import 'package:senpwai/ui/shared/community_links.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_controls.dart';
 import 'package:senpwai/updates/updates.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class AboutSettingsSection extends ConsumerWidget {
   final AppSettings settings;
@@ -23,16 +23,10 @@ class AboutSettingsSection extends ConsumerWidget {
   });
 
   static const _websiteUrl = 'https://senpwai.com';
-  static const _discordUrl = 'https://discord.gg/e9UxkuyDX2';
   static const _githubUrl = 'https://github.com/SenZmaKi/Senpwai';
   static const _redditUrl = 'https://reddit.com/r/Senpwai';
   static const _githubSponsorsUrl = 'https://github.com/sponsors/SenZmaKi';
-  Future<void> _openUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _openUrl(String url) => openExternalUrl(url);
 
   Future<void> _checkForUpdates(BuildContext context, WidgetRef ref) async {
     await ref
@@ -151,11 +145,11 @@ class AboutSettingsSection extends ConsumerWidget {
                 fit: BoxFit.contain,
               ),
               title: 'Discord',
-              subtitle: _discordUrl,
+              subtitle: discordInviteUrl,
               keywords: 'discord server chat community support bug report',
               searchQuery: sq,
               trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-              onTap: () => _openUrl(_discordUrl),
+              onTap: () => _openUrl(discordInviteUrl),
             ),
             SettingsTile(
               leadingWidget: Image.asset(

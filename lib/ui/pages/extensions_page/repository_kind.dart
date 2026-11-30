@@ -28,15 +28,22 @@ class RepositoryKindIcon extends StatelessWidget {
     final color = Theme.of(context).colorScheme.onSurface;
     final github =
         kind == RepositoryKind.github || repository is GitHubRepository;
-    return github
-        ? Image.asset(
-            'assets/images/link_icons/github.png',
-            width: size,
-            height: size,
-            color: color,
-            colorBlendMode: BlendMode.srcIn,
-            semanticLabel: 'GitHub',
-          )
-        : Icon(Icons.link_rounded, size: size, color: color);
+    if (!github) return Icon(Icons.link_rounded, size: size, color: color);
+    // The asset is a white mark on an opaque black disc: paint the disc in
+    // [color] and turn the white mark transparent so it stays cut out.
+    return ColorFiltered(
+      colorFilter: ColorFilter.matrix([
+        0, 0, 0, 0, color.r * 255, //
+        0, 0, 0, 0, color.g * 255, //
+        0, 0, 0, 0, color.b * 255, //
+        -0.2126, -0.7152, -0.0722, 1, 0,
+      ]),
+      child: Image.asset(
+        'assets/images/link_icons/github.png',
+        width: size,
+        height: size,
+        semanticLabel: 'GitHub',
+      ),
+    );
   }
 }

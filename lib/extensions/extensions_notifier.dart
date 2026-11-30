@@ -31,6 +31,11 @@ class InstalledExtension {
   });
 }
 
+typedef InstallAllResult = ({
+  List<String> installed,
+  Map<String, Object> failed,
+});
+
 @immutable
 class ExtensionsState {
   final SourceCatalog catalog;
@@ -110,8 +115,9 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
     for (final repository in state.repositories) _fetch(repository),
   ]);
 
-  /// Adds [repository] once its index has been fetched and validated.
-  Future<void> addRepository(ExtensionRepository repository) async {
+  /// Adds [repository] once its index has been fetched and validated, then
+  /// installs every extension it lists.
+  Future<InstallAllResult> addRepository(ExtensionRepository repository) async {
     if (state.repositories.any((existing) => existing.key == repository.key)) {
       throw const ExtensionRepositoryException('That repository is added.');
     }
@@ -125,7 +131,35 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
       repositories: repositories,
       indexes: {...state.indexes, repository.key: AsyncData(index)},
     );
+    return installAll(repository);
   }
+
+  /// Compatible extensions [repository] lists that aren't installed from
+  /// anywhere yet.
+  List<RepositoryExtension> installable(ExtensionRepository repository) => [
+    for (final entry
+        in state.indexes[repository.key]?.value?.extensions ??
+            const <RepositoryExtension>[])
+      if (entry.isCompatible && state.installedById(entry.id) == null) entry,
+  ];
+
+  /// Installs [installable] extensions, carrying on past failures, and
+  /// restarts the worker once at the end.
+  Future<InstallAllResult> installAll(ExtensionRepository repository) =>
+      _busy(repository.key, () async {
+        final installed = <String>[];
+        final failed = <String, Object>{};
+        for (final entry in installable(repository)) {
+          try {
+            await _busy(entry.id, () => _installer.install(repository, entry));
+            installed.add(entry.name);
+          } on Object catch (error) {
+            failed[entry.name] = error;
+          }
+        }
+        if (installed.isNotEmpty) await _reload();
+        return (installed: installed, failed: failed);
+      });
 
   /// Removes [repository] and uninstalls the extensions installed from it.
   Future<void> removeRepository(ExtensionRepository repository) =>
