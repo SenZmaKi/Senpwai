@@ -469,6 +469,7 @@ class TextSettingField extends StatefulWidget {
   final String value;
   final String hintText;
   final bool obscureText;
+  final double width;
   final ValueChanged<String> onSubmitted;
 
   const TextSettingField({
@@ -477,6 +478,7 @@ class TextSettingField extends StatefulWidget {
     required this.onSubmitted,
     this.hintText = '',
     this.obscureText = false,
+    this.width = 200,
   });
 
   @override
@@ -526,7 +528,7 @@ class _TextSettingFieldState extends State<TextSettingField> {
     final isDark = theme.brightness == Brightness.dark;
 
     return SizedBox(
-      width: 200,
+      width: widget.width,
       height: 34,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),

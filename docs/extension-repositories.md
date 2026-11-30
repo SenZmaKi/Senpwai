@@ -7,7 +7,7 @@ extensions themselves.
 
 ## Adding a repository
 
-Settings → Extensions → Add extensions adds a repository and installs
+The Add Extensions card (Settings → Extensions) adds a repository and installs
 every compatible extension it lists that isn't installed yet. A repository's
 card offers "Install all" when it lists more than one extension that isn't
 installed. Repositories come in two kinds:

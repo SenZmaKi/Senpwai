@@ -99,6 +99,11 @@ Download isolate (desktop) / Android foreground-service engine:
   - `priority`: unlisted installed sources follow in install order.
   - `requestConcurrency`: per-source overrides of the manifest's host and
     episode limits.
+  - `extensionSettings`: values for the settings manifests declare, by
+    extension id. Only values that differ from the default are stored. The
+    worker applies them to each `JsExtension.settings` with every settings
+    snapshot, so they reach `ctx.settings` on the next call. The settings
+    button on an installed extension's tile edits them.
   - Torrent review defaults.
 - **Matching:** `DownloadSourceResolver` resolves every installed, enabled
   source.
@@ -140,8 +145,6 @@ Download isolate (desktop) / Android foreground-service engine:
 - **No signatures yet:** indexes aren't signed. Trust is the user's choice of
   repository, plus per-file hashes. `lib/shared/signed_envelope.dart` could
   back trust-on-first-use keys.
-- **Extension settings:** only manifest defaults reach `ctx.settings`. There
-  is no settings UI or storage yet; `JsExtension.settings` is the hook.
 - **Torrent sources** must be written against our API. A Hayase or Seanime
   torrent-extension adapter could sit behind `TorrentSearch`. Streaming-only
   ecosystems (HLS) don't fit a downloader.

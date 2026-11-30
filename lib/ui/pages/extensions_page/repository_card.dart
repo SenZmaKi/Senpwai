@@ -6,6 +6,7 @@ import 'package:senpwai/extensions/extension_repositories.dart';
 import 'package:senpwai/extensions/extensions_notifier.dart';
 import 'package:senpwai/ui/components/confirm_dialog.dart';
 import 'package:senpwai/ui/components/toast.dart';
+import 'package:senpwai/ui/pages/extensions_page/extension_settings_dialog.dart';
 import 'package:senpwai/ui/pages/extensions_page/extension_tile.dart';
 import 'package:senpwai/ui/pages/extensions_page/install_all_toast.dart';
 import 'package:senpwai/ui/pages/extensions_page/repository_kind.dart';
@@ -125,6 +126,9 @@ class RepositoryCard extends ConsumerWidget {
               ),
       ),
       onUninstall: () => unawaited(_uninstall(context, ref, entry)),
+      onSettings: fromHere && installed!.settings.isNotEmpty
+          ? () => unawaited(showExtensionSettingsDialog(context, installed))
+          : null,
     );
   }
 

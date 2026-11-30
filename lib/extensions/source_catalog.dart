@@ -61,7 +61,15 @@ class SourceCatalog {
   /// Hosts whose requests go through the embedded browser.
   final Map<String, Uri> browserOrigins;
 
-  const SourceCatalog(this.sources, {this.browserOrigins = const {}});
+  /// The settings each extension declares, by extension id. Extensions
+  /// without settings are left out.
+  final Map<String, List<ExtensionSetting>> settings;
+
+  const SourceCatalog(
+    this.sources, {
+    this.browserOrigins = const {},
+    this.settings = const {},
+  });
 
   static const empty = SourceCatalog([]);
 
@@ -109,6 +117,10 @@ class SourceCatalog {
       browserOrigins: {
         for (final manifest in manifests)
           for (final host in manifest.browserHosts) host: Uri.https(host, '/'),
+      },
+      settings: {
+        for (final manifest in manifests)
+          if (manifest.settings.isNotEmpty) manifest.id: manifest.settings,
       },
     );
   }

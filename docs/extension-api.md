@@ -53,7 +53,7 @@ The script runs on QuickJS (ES2023). There is no DOM, no `fetch`, no
 | `hostConcurrency` | Maximum concurrent requests per exact host. |
 | `sources[].maxConcurrentEpisodes` | Episodes resolved at once while planning. Defaults to 5. |
 | `sources[].capabilities` | Feature flags. `torrentSearch` makes the source a torrent index (see below). |
-| `settings` | `toggle` (bool), `text` (string) or `select` (one of `options`). Values arrive in `ctx.settings`. |
+| `settings` | `toggle` (bool), `text` (string) or `select` (one of `options`), each with a `key`, `label`, `default` and optional `description`. Users edit them from the extension's settings button on the Extensions page; values arrive in `ctx.settings`, falling back to `default`. |
 
 ## index.js
 

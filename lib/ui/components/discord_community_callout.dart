@@ -84,3 +84,52 @@ class DiscordCommunityCallout extends StatelessWidget {
     );
   }
 }
+
+/// A full-width footer row linking to the Discord server for finding
+/// community extensions, for cards where [DiscordCommunityCallout] would be
+/// too heavy.
+class DiscordCommunityLink extends StatelessWidget {
+  const DiscordCommunityLink({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      onTap: () => unawaited(openExternalUrl(discordInviteUrl)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Image.asset(
+              'assets/images/link_icons/discord.png',
+              width: 18,
+              height: 18,
+              semanticLabel: 'Discord',
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Need extensions? '),
+                    TextSpan(
+                      text: 'Ask the community on Discord',
+                      style: TextStyle(
+                        color: Color.lerp(_discordBlurple, Colors.white, 0.25),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ),
+            Icon(Icons.open_in_new_rounded, size: 16, color: muted),
+          ],
+        ),
+      ),
+    );
+  }
+}

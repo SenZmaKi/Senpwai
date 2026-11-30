@@ -18,6 +18,9 @@ class ExtensionTile extends StatelessWidget {
   final VoidCallback? onAction;
   final VoidCallback? onUninstall;
 
+  /// Opens the extension's settings; null hides the button.
+  final VoidCallback? onSettings;
+
   const ExtensionTile({
     super.key,
     required this.name,
@@ -29,16 +32,17 @@ class ExtensionTile extends StatelessWidget {
     this.unavailableReason,
     this.onAction,
     this.onUninstall,
+    this.onSettings,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          _Icon(name: name, iconPath: iconPath),
+          ExtensionIcon(name: name, iconPath: iconPath),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -70,6 +74,12 @@ class ExtensionTile extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           else ...[
+            if (onSettings != null)
+              IconButton(
+                tooltip: 'Settings',
+                icon: const Icon(Icons.tune_rounded),
+                onPressed: onSettings,
+              ),
             if (onUninstall != null && action == ExtensionAction.update)
               IconButton(
                 tooltip: 'Uninstall',
@@ -103,18 +113,25 @@ class ExtensionTile extends StatelessWidget {
   }
 }
 
-class _Icon extends StatelessWidget {
+/// The extension's icon, or its initial when it ships none.
+class ExtensionIcon extends StatelessWidget {
   final String name;
   final String? iconPath;
+  final double size;
 
-  const _Icon({required this.name, this.iconPath});
+  const ExtensionIcon({
+    super.key,
+    required this.name,
+    this.iconPath,
+    this.size = 32,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final initial = Container(
-      width: 32,
-      height: 32,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       color: theme.colorScheme.primary.withValues(alpha: 0.12),
       child: Text(
@@ -127,13 +144,13 @@ class _Icon extends StatelessWidget {
     );
     final path = iconPath;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(size / 4),
       child: path == null
           ? initial
           : Image.file(
               File(path),
-              width: 32,
-              height: 32,
+              width: size,
+              height: size,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => initial,
             ),

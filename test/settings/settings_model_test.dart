@@ -39,6 +39,9 @@ void main() {
         sources: const SourcePreferences(
           disabledSources: {SourceId('example/episodes')},
           priority: [SourceId('example/torrents'), SourceId('example/other')],
+          extensionSettings: {
+            'example': {'mirror': 'backup', 'trusted': true},
+          },
         ),
         notifications: const NotificationPreferences(
           enabled: false,
@@ -56,6 +59,9 @@ void main() {
       expect(decoded.content.titleLanguage, TitleLanguagePreference.native);
       expect(decoded.content.showAdultContent, isTrue);
       expect(decoded.content.defaultResolution, Resolution.res720p);
+      expect(decoded.sources.extensionSettings, {
+        'example': {'mirror': 'backup', 'trusted': true},
+      });
       expect(decoded.sources.disabledSources, {
         const SourceId('example/episodes'),
       });

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:senpwai/extensions/extension_repositories.dart';
+import 'package:senpwai/extensions/js/extension_manifest.dart';
 import 'package:senpwai/extensions/source_catalog.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/net.dart';
@@ -22,12 +23,16 @@ class InstalledExtension {
   /// Null when the extension was copied in by hand.
   final InstallRecord? record;
 
+  /// What the manifest lets the user configure.
+  final List<ExtensionSetting> settings;
+
   const InstalledExtension({
     required this.id,
     required this.name,
     required this.version,
     this.iconPath,
     this.record,
+    this.settings = const [],
   });
 }
 
@@ -226,6 +231,7 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
           version: source.extensionVersion,
           iconPath: source.iconPath,
           record: await _installer.installRecord(id),
+          settings: catalog.settings[id] ?? const [],
         ),
     ];
   }

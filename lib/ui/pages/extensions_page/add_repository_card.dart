@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:senpwai/extensions/extension_repositories.dart';
 import 'package:senpwai/extensions/extensions_notifier.dart';
+import 'package:senpwai/ui/components/discord_community_callout.dart';
 import 'package:senpwai/ui/pages/extensions_page/install_all_toast.dart';
 import 'package:senpwai/ui/pages/extensions_page/repository_kind.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
@@ -114,94 +115,98 @@ class _AddRepositoryCardState extends ConsumerState<AddRepositoryCard> {
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 560;
     final github = _kind == RepositoryKind.github;
+    final addButton = FilledButton.icon(
+      style: FilledButton.styleFrom(
+        minimumSize: Size(narrow ? double.infinity : 0, 48),
+      ),
+      onPressed: _adding ? null : () => unawaited(_add()),
+      icon: _adding
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.add_rounded),
+      label: Text(_adding ? 'Installing…' : 'Add'),
+    );
+    final fields = github
+        ? Flex(
+            direction: narrow ? Axis.vertical : Axis.horizontal,
+            children: [
+              _expand(narrow, _field(_owner, 'Owner', 'username')),
+              if (narrow) const SizedBox(height: 10) else const _Slash(),
+              _expand(narrow, _field(_repo, 'Repository', 'extensions')),
+            ],
+          )
+        : _field(_url, 'Extensions URL', 'https://example.com/index.json');
+    final hint = _Hint(
+      icon: _error != null
+          ? Icons.error_outline_rounded
+          : _notice != null
+          ? Icons.check_circle_rounded
+          : Icons.content_paste_rounded,
+      text:
+          _error ??
+          _notice ??
+          (github
+              ? 'Paste a link like github.com/owner/repo into either field '
+                    'to fill both.'
+              : 'Link to an index.json, or the folder that holds one.'),
+      tone: _error != null
+          ? _HintTone.error
+          : _notice != null
+          ? _HintTone.success
+          : _HintTone.muted,
+    );
     return SettingsGroupCard(
       title: 'Add Extensions',
       icon: Icons.add_link_rounded,
       description:
-          'Paste the GitHub link of an extension repository. Every '
-          'extension it lists gets installed.',
+          'Paste an extension repository\'s link and every extension in '
+          'it gets installed.',
+      headerTrailing: SegmentedButton<RepositoryKind>(
+        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        segments: [
+          for (final kind in RepositoryKind.values)
+            ButtonSegment(
+              value: kind,
+              icon: RepositoryKindIcon(kind: kind, size: 16),
+              label: narrow ? null : Text(kind.label),
+              tooltip: kind.label,
+            ),
+        ],
+        selected: {_kind},
+        showSelectedIcon: false,
+        onSelectionChanged: _adding
+            ? null
+            : (selection) => setState(() {
+                _kind = selection.single;
+                _notice = _error = null;
+              }),
+      ),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<RepositoryKind>(
-                segments: [
-                  for (final kind in RepositoryKind.values)
-                    ButtonSegment(
-                      value: kind,
-                      icon: RepositoryKindIcon(kind: kind, size: 16),
-                      label: Text(kind.label),
-                    ),
-                ],
-                selected: {_kind},
-                showSelectedIcon: false,
-                onSelectionChanged: _adding
-                    ? null
-                    : (selection) => setState(() {
-                        _kind = selection.single;
-                        _notice = _error = null;
-                      }),
-              ),
-              const SizedBox(height: 14),
-              if (github)
-                Flex(
-                  direction: narrow ? Axis.vertical : Axis.horizontal,
+              if (narrow) ...[
+                fields,
+                const SizedBox(height: 10),
+                addButton,
+              ] else
+                Row(
                   children: [
-                    _expand(narrow, _field(_owner, 'Owner', 'username')),
-                    if (narrow) const SizedBox(height: 10) else const _Slash(),
-                    _expand(narrow, _field(_repo, 'Repository', 'extensions')),
+                    Expanded(child: fields),
+                    const SizedBox(width: 10),
+                    addButton,
                   ],
-                )
-              else
-                _field(
-                  _url,
-                  'Extensions URL',
-                  'https://example.com/extensions/index.json',
                 ),
               const SizedBox(height: 10),
-              _Hint(
-                icon: _error != null
-                    ? Icons.error_outline_rounded
-                    : _notice != null
-                    ? Icons.check_circle_rounded
-                    : Icons.content_paste_rounded,
-                text:
-                    _error ??
-                    _notice ??
-                    (github
-                        ? 'Tip: paste a link like github.com/owner/repo into '
-                              'either field and we\'ll fill in both.'
-                        : 'Link to an extensions index.json or the folder '
-                              'holding one. '
-                              'GitHub links switch to GitHub automatically.'),
-                tone: _error != null
-                    ? _HintTone.error
-                    : _notice != null
-                    ? _HintTone.success
-                    : _HintTone.muted,
-              ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: Size(narrow ? double.infinity : 140, 44),
-                  ),
-                  onPressed: _adding ? null : () => unawaited(_add()),
-                  icon: _adding
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.add_rounded),
-                  label: Text(_adding ? 'Installing…' : 'Add extensions'),
-                ),
-              ),
+              hint,
             ],
           ),
         ),
+        const DiscordCommunityLink(),
       ],
     );
   }
@@ -264,6 +269,7 @@ class _Hint extends StatelessWidget {
       _HintTone.error => theme.colorScheme.error,
     };
     return Row(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -271,7 +277,7 @@ class _Hint extends StatelessWidget {
           child: Icon(icon, size: 16, color: color),
         ),
         const SizedBox(width: 8),
-        Expanded(
+        Flexible(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 180),
             layoutBuilder: (current, previous) => Stack(

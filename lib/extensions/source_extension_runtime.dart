@@ -54,6 +54,11 @@ class _SourceExtensionRuntime implements ExtensionWorkerRuntime {
   @override
   void applySettings(ExtensionWorkerSettings settings) {
     host.preferences = settings.sources;
+    for (final extension in host.extensions.extensions) {
+      extension.settings = extension.manifest.settingValues(
+        settings.sources.extensionSettings[extension.manifest.id] ?? const {},
+      );
+    }
     applySourceNetworkSettings(settings, extensions: host.extensions);
   }
 }

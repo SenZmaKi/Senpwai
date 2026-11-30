@@ -522,6 +522,10 @@ class SourcePreferences {
   /// Per-source limits on concurrent requests (to each of its hosts) and
   /// episodes resolved at once. Unset sources use their manifest's limits.
   final Map<SourceId, int> requestConcurrency;
+
+  /// Values for the settings extensions declare in their manifests, by
+  /// extension id then setting key. Missing keys use the manifest default.
+  final Map<String, Map<String, Object?>> extensionSettings;
   final TorrentManualSearchFilters torrentDefaultFilters;
   final bool skipTorrentReviewWhenUnambiguous;
   final bool skipUnavailableTorrentEpisodes;
@@ -531,6 +535,7 @@ class SourcePreferences {
     this.disabledSources = const {},
     this.priority = const [],
     this.requestConcurrency = const {},
+    this.extensionSettings = const {},
     this.torrentDefaultFilters = const TorrentManualSearchFilters(),
     this.skipTorrentReviewWhenUnambiguous = false,
     this.skipUnavailableTorrentEpisodes = false,
@@ -549,6 +554,12 @@ class SourcePreferences {
             json['requestConcurrency'],
           ).entries)
             if (value is int) SourceId(key): normalizeRequestConcurrency(value),
+        },
+        extensionSettings: {
+          for (final MapEntry(:key, :value) in _mapValue(
+            json['extensionSettings'],
+          ).entries)
+            if (value is Map) key: value.cast<String, Object?>(),
         },
         torrentDefaultFilters: torrentFiltersFromJson(
           _mapValue(json['torrentDefaultFilters']),
@@ -577,6 +588,7 @@ class SourcePreferences {
       for (final MapEntry(:key, :value) in requestConcurrency.entries)
         key.value: value,
     },
+    'extensionSettings': extensionSettings,
     'torrentDefaultFilters': torrentFiltersToJson(torrentDefaultFilters),
     'skipTorrentReviewWhenUnambiguous': skipTorrentReviewWhenUnambiguous,
     'skipUnavailableTorrentEpisodes': skipUnavailableTorrentEpisodes,
@@ -604,6 +616,7 @@ class SourcePreferences {
     Set<SourceId>? disabledSources,
     List<SourceId>? priority,
     Map<SourceId, int>? requestConcurrency,
+    Map<String, Map<String, Object?>>? extensionSettings,
     TorrentManualSearchFilters? torrentDefaultFilters,
     bool? skipTorrentReviewWhenUnambiguous,
     bool? skipUnavailableTorrentEpisodes,
@@ -617,6 +630,7 @@ class SourcePreferences {
             for (final MapEntry(:key, :value) in requestConcurrency.entries)
               key: normalizeRequestConcurrency(value),
           },
+    extensionSettings: extensionSettings ?? this.extensionSettings,
     torrentDefaultFilters: torrentDefaultFilters ?? this.torrentDefaultFilters,
     skipTorrentReviewWhenUnambiguous:
         skipTorrentReviewWhenUnambiguous ??

@@ -364,6 +364,32 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// [value] null restores the default [extensionId]'s manifest declares.
+  Future<void> setExtensionSetting(
+    String extensionId,
+    String key,
+    Object? value,
+  ) {
+    final values = {...?state.sources.extensionSettings[extensionId]};
+    value == null ? values.remove(key) : values[key] = value;
+    final all = {...state.sources.extensionSettings};
+    values.isEmpty ? all.remove(extensionId) : all[extensionId] = values;
+    return _commit(
+      state.copyWith(sources: state.sources.copyWith(extensionSettings: all)),
+    );
+  }
+
+  Future<void> resetExtensionSettings(String extensionId) {
+    return _commit(
+      state.copyWith(
+        sources: state.sources.copyWith(
+          extensionSettings: {...state.sources.extensionSettings}
+            ..remove(extensionId),
+        ),
+      ),
+    );
+  }
+
   Future<void> setBrowserTransportIdleTimeoutMinutes(int minutes) {
     return _commit(
       state.copyWith(
