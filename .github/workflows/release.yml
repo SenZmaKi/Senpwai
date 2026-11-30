@@ -294,7 +294,7 @@ jobs:
             }' > "$descriptor"
           printf '%s\n' '{"schemaVersion":1,"releases":[]}' > "$empty_manifest"
 
-          cd source-directory/signer
+          cd update-manifest/signer
           dart pub get --enforce-lockfile
           dart run bin/build_update_feeds.dart \
             --release "$descriptor" \
@@ -859,7 +859,7 @@ jobs:
             > "$descriptor"
           printf '%s\n' '{"schemaVersion":1,"releases":[]}' > "$empty_manifest"
 
-          cd source-directory/signer
+          cd update-manifest/signer
           dart pub get --enforce-lockfile
           dart run bin/build_update_feeds.dart \
             --release "$descriptor" \

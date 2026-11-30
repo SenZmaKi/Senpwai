@@ -37,13 +37,13 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib test integration_test tool source-directory/signer/bin
+        run: dart format --output=none --set-exit-if-changed lib test integration_test tool update-manifest/signer/bin
 
       - name: Analyze
         run: flutter analyze --no-pub
 
       - name: Analyze feed tooling
-        working-directory: source-directory/signer
+        working-directory: update-manifest/signer
         run: |
           dart pub get --enforce-lockfile
           dart analyze

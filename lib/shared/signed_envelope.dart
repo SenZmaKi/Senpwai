@@ -2,9 +2,6 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 
-const sourceDirectoryPublicKeyBase64 =
-    'ypBeUW9mAsDQ1buawf/zRT/fUafC6Ea8FB2o3xuM1VY=';
-
 const updateManifestPublicKeyBase64 =
     '/k0TtLWNnHf6fSg+X3QyZx1IUDcGb4f0ZMmjvHVK0hg=';
 

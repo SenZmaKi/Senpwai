@@ -54,13 +54,13 @@ jobs:
             --jq .isDraft)"
           [[ "$is_draft" == false ]]
 
-          dart pub get --enforce-lockfile --directory source-directory/signer
+          dart pub get --enforce-lockfile --directory update-manifest/signer
           curl --fail --silent --show-error --location \
             --retry 4 --retry-all-errors \
             https://senpwai.com/update-manifest.json \
             --output "$RUNNER_TEMP/update-manifest.json"
           (
-            cd source-directory/signer
+            cd update-manifest/signer
             dart run bin/verify.dart \
               --input "$RUNNER_TEMP/update-manifest.json" \
               --output "$RUNNER_TEMP/update-manifest.payload.json" \

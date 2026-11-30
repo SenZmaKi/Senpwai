@@ -5,7 +5,6 @@ on:
     branches: [master]
     paths:
       - website/**
-      - source-directory/**
       - update-manifest/**
       - .github/workflows/deploy-pages.yml
   workflow_dispatch:
@@ -54,7 +53,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          dart pub get --enforce-lockfile --directory source-directory/signer
+          dart pub get --enforce-lockfile --directory update-manifest/signer
           npm ci --prefix website
 
       - name: Check and build website
@@ -173,7 +172,6 @@ jobs:
       - name: Assemble and sign Pages artifact
         shell: bash
         env:
-          SOURCE_DIRECTORY_PRIVATE_KEY: ${{ secrets.SOURCE_DIRECTORY_PRIVATE_KEY }}
           UPDATE_MANIFEST_PRIVATE_KEY: ${{ secrets.UPDATE_MANIFEST_PRIVATE_KEY }}
           STATE_DIR: ${{ steps.update-state.outputs.state_dir }}
         run: |
@@ -186,14 +184,10 @@ jobs:
             fi
           done
 
-          cd source-directory/signer
-          dart run bin/sign.dart \
-            --input ../source_directory.payload.json \
-            --output ../../site/source-directory.json
+          cd update-manifest/signer
           dart run bin/sign.dart \
             --input "$STATE_DIR/update-manifest.payload.json" \
-            --output ../../site/update-manifest.json \
-            --private-key-environment UPDATE_MANIFEST_PRIVATE_KEY
+            --output ../../site/update-manifest.json
 
       - name: Configure Pages
         uses: actions/configure-pages@v6

@@ -1,11 +1,10 @@
 # Signing keys
 
-Senpwai separates remote configuration authority from application release
-authority. Never reuse a private key across the trust domains below.
+Senpwai uses a separate key for each trust domain below. Never reuse a private
+key across them.
 
 | Trust domain | GitHub Actions secret | Embedded public-key location | Local recovery entry |
 | --- | --- | --- | --- |
-| Source directory | `SOURCE_DIRECTORY_PRIVATE_KEY` | `sourceDirectoryPublicKeyBase64` in `lib/shared/signed_envelope.dart` | `com.senzmaki.senpwai.signing.source-directory` |
 | Android, Windows, and Linux update manifest | `UPDATE_MANIFEST_PRIVATE_KEY` | `updateManifestPublicKeyBase64` in `lib/shared/signed_envelope.dart` | `com.senzmaki.senpwai.signing.update-manifest` |
 | macOS Sparkle archives | `SPARKLE_PRIVATE_KEY` | `SUPublicEDKey` in `macos/Runner/Info.plist` | `com.senzmaki.senpwai.signing.sparkle` |
 
@@ -18,15 +17,13 @@ The public keys trusted by v3 clients, including the published betas, are:
 
 | Trust domain | Public key |
 | --- | --- |
-| Source directory | `ypBeUW9mAsDQ1buawf/zRT/fUafC6Ea8FB2o3xuM1VY=` |
 | Update manifest | `/k0TtLWNnHf6fSg+X3QyZx1IUDcGb4f0ZMmjvHVK0hg=` |
 | Sparkle | `uyqccdZCY2282RUX1vyQzbOKsVNsxbM2O0N4vMk0MPg=` |
 
 ## Workflow ownership
 
-- `deploy-pages.yml` is the sole Pages owner. It signs `source-directory.json`
-  with the source-directory key and the release-derived `update-manifest.json`
-  with the update-manifest key.
+- `deploy-pages.yml` is the sole Pages owner. It signs the release-derived
+  `update-manifest.json` with the update-manifest key.
 - `release.yml` publishes an unsigned `update-entry.json` describing the
   checksummed Android, Linux, and Windows artifacts. It also signs the macOS ZIP
   referenced by the stable or prerelease Sparkle appcast with the Sparkle key.
@@ -58,7 +55,7 @@ a missing Actions secret in a private terminal.
 Generate each replacement into a protected temporary location:
 
 ```sh
-cd source-directory/signer
+cd update-manifest/signer
 dart run bin/sign.dart \
   --generate-key \
   --private-key-output /secure/path/senpwai-signing.key
@@ -90,9 +87,6 @@ For a release-key rotation:
 2. Embed the new public key in that transition release.
 3. Sign subsequent releases with the new private key.
 4. Retain the retired key offline until the supported upgrade window closes.
-
-For source-directory rotation, first release an app version that trusts the new
-key (or temporarily trusts both keys), then change the Pages signing secret.
 
 If any private key may have been exposed, stop the affected publishing workflow,
 rotate that trust domain, and treat every artifact signed after the suspected
