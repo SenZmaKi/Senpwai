@@ -31,7 +31,7 @@ tokyo.html
 *.class
 *.lock
 !/pubspec.lock
-!/source-directory/signer/pubspec.lock
+!/update-manifest/signer/pubspec.lock
 *.log
 *.pyc
 *.swp
