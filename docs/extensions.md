@@ -10,8 +10,10 @@ transport.
   declarations in [extension-api.d.ts](extension-api.d.ts). Keep both in sync
   with `lib/extensions/js/js_prelude.dart`.
 - Publishing them: [extension-repositories.md](extension-repositories.md).
-- The reference repository and template, including the extension tests, is a
-  separate repo that depends on this one through a path or git dependency.
+- Starting a repository:
+  [senpwai-extension-template](https://github.com/SenZmaKi/senpwai-extension-template),
+  a template with example extensions and the extension test harness, which
+  depends on this repo through a path dependency. It holds no real sources.
 
 ## Why
 

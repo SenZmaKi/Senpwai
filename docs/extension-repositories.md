@@ -3,7 +3,9 @@
 Senpwai ships with no content sources. Users add an extension repository,
 then install the extensions it lists. This page is the protocol a repository
 must follow; [extension-api.md](extension-api.md) covers writing the
-extensions themselves.
+extensions themselves. To start one, use
+[senpwai-extension-template](https://github.com/SenZmaKi/senpwai-extension-template),
+which includes the index builder, example extensions and tests.
 
 ## Adding a repository
 

@@ -10,6 +10,8 @@ flutter test
 Senpwai ships no content sources, so its tests use fixture extensions (see
 `test/extensions/support/`) and fakes. Tests for real extensions live with the
 extensions, in their own repository, and run through Senpwai's runtime there.
+[senpwai-extension-template](https://github.com/SenZmaKi/senpwai-extension-template)
+sets up that harness.
 
 AniList and other live checks carry the `network` tag and are skipped by
 default because remote availability and rate limits are outside the app's

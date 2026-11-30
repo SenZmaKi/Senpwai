@@ -2,7 +2,8 @@
 
 Reference for writing Senpwai extensions. The implementation lives in
 `lib/extensions/js/`; the prelude that defines everything below is
-`lib/extensions/js/js_prelude.dart`.
+`lib/extensions/js/js_prelude.dart`. For a working starting point, see
+[senpwai-extension-template](https://github.com/SenZmaKi/senpwai-extension-template).
 
 TypeScript declarations for everything below are in `docs/extension-api.d.ts`.
 Copy it into an extension project, then either write TypeScript or add

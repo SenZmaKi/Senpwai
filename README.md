@@ -67,8 +67,9 @@ you choose (Settings → Sources & Search → Manage Extensions). Add a GitHub
 repository by its owner and name, or any URL that serves an index.
 
 Extensions run in a sandboxed JavaScript engine and can only reach the hosts
-they declare. To write extensions or publish your own repository, see the
-[extension API](docs/extension-api.md) and the
+they declare. To write extensions or publish your own repository, start from
+the [extension template](https://github.com/SenZmaKi/senpwai-extension-template),
+then see the [extension API](docs/extension-api.md) and the
 [repository format](docs/extension-repositories.md).
 
 ## Support
