@@ -65,7 +65,7 @@ class _NoSourcesDialog extends StatelessWidget {
                 title: 'Paste the link',
                 body:
                     'Open Extensions and paste the repository\'s GitHub '
-                    'link. Every extension it lists gets installed.',
+                    'link, then install the extensions it lists.',
               ),
               const _Step(
                 number: 3,

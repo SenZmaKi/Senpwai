@@ -5,12 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:senpwai/extensions/extension_repositories.dart';
 import 'package:senpwai/extensions/extensions_notifier.dart';
 import 'package:senpwai/ui/components/community_help.dart';
-import 'package:senpwai/ui/pages/extensions_page/install_all_toast.dart';
 import 'package:senpwai/ui/pages/extensions_page/repository_kind.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
 
 /// Adds an extension repository from GitHub (owner and name) or from a URL
-/// and installs everything it lists. Pasting a GitHub link into any field
+/// so its extensions can be installed. Pasting a GitHub link into any field
 /// fills in the owner and name, switching to GitHub if needed.
 class AddRepositoryCard extends ConsumerStatefulWidget {
   const AddRepositoryCard({super.key});
@@ -108,7 +107,7 @@ class _AddRepositoryCardState extends ConsumerState<AddRepositoryCard> {
     });
     try {
       final repository = _repository();
-      final result = await ref
+      await ref
           .read(ExtensionsNotifier.provider.notifier)
           .addRepository(repository);
       if (!mounted) return;
@@ -116,7 +115,10 @@ class _AddRepositoryCardState extends ConsumerState<AddRepositoryCard> {
         controller.clear();
       }
       _previousText.clear();
-      showInstallAllToast(context, repository, result);
+      setState(
+        () => _notice =
+            'Added ${repository.label}. Pick its extensions to install below.',
+      );
     } on ExtensionRepositoryException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (error) {
@@ -141,7 +143,7 @@ class _AddRepositoryCardState extends ConsumerState<AddRepositoryCard> {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.add_rounded),
-      label: Text(_adding ? 'Installing…' : 'Add'),
+      label: Text(_adding ? 'Adding…' : 'Add'),
     );
     final fields = github
         ? Flex(
@@ -176,8 +178,8 @@ class _AddRepositoryCardState extends ConsumerState<AddRepositoryCard> {
       title: 'Add Extensions',
       icon: Icons.add_link_rounded,
       description:
-          'Paste an extension repository\'s link and every extension in '
-          'it gets installed.',
+          'Paste an extension repository\'s link to see the extensions it '
+          'offers.',
       headerTrailing: SegmentedButton<RepositoryKind>(
         style: const ButtonStyle(visualDensity: VisualDensity.compact),
         segments: [

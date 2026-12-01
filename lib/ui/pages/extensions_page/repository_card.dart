@@ -70,7 +70,7 @@ class RepositoryCard extends ConsumerWidget {
           AsyncValue(:final value?) => Column(
             children: [
               for (final entry in value.extensions)
-                _entryTile(context, ref, state, entry),
+                _entryTile(context, ref, state, entry, busy),
             ],
           ),
           _ => const SizedBox.shrink(),
@@ -84,6 +84,7 @@ class RepositoryCard extends ConsumerWidget {
     WidgetRef ref,
     ExtensionsState state,
     RepositoryExtension entry,
+    bool repositoryBusy,
   ) {
     final installed = state.installedById(entry.id);
     final fromHere = installed?.record?.repositoryKey == repository.key;
@@ -111,7 +112,11 @@ class RepositoryCard extends ConsumerWidget {
       version: entry.version,
       iconPath: fromHere ? installed?.iconPath : null,
       status: status,
-      busy: state.busy.contains(entry.id),
+      // Install all only reloads the installed list once it's done, so
+      // entries it has already installed would otherwise offer Install again.
+      busy:
+          state.busy.contains(entry.id) ||
+          (repositoryBusy && action == ExtensionAction.install),
       action: action,
       unavailableReason: reason,
       onAction: () => unawaited(

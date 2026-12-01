@@ -147,9 +147,9 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
     for (final repository in state.repositories) _fetch(repository),
   ]);
 
-  /// Adds [repository] once its index has been fetched and validated, then
-  /// installs every extension it lists.
-  Future<InstallAllResult> addRepository(ExtensionRepository repository) async {
+  /// Adds [repository] once its index has been fetched and validated. Its
+  /// extensions are left for the user to pick.
+  Future<void> addRepository(ExtensionRepository repository) async {
     if (state.repositories.any((existing) => existing.key == repository.key)) {
       throw const ExtensionRepositoryException('That repository is added.');
     }
@@ -163,7 +163,6 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
       repositories: repositories,
       indexes: {...state.indexes, repository.key: AsyncData(index)},
     );
-    return installAll(repository);
   }
 
   /// Compatible extensions [repository] lists that aren't installed from
