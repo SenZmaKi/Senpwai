@@ -176,6 +176,10 @@ class ExtensionSourceClient {
   /// them.
   String get key => '${extension.manifest.id}/${source.id}';
 
+  /// Default source order: manifest priority, highest first, then key.
+  static int compare(ExtensionSourceClient a, ExtensionSourceClient b) =>
+      compareSourceDefaults(a.source.priority, a.key, b.source.priority, b.key);
+
   bool get hasDetails => extension.operations(source.id).contains('details');
 
   Future<List<ExtensionAnime>> search(String query) async =>

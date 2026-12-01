@@ -65,11 +65,12 @@ class JsExtensionRegistry {
     return JsExtension(manifest: manifest, bundle: bundle);
   }
 
+  /// In default order, see [ExtensionSourceClient.compare].
   Iterable<ExtensionSourceClient> get sources => [
     for (final extension in extensions)
       for (final source in extension.manifest.sources)
         ExtensionSourceClient(extension, source),
-  ];
+  ]..sort(ExtensionSourceClient.compare);
 
   /// Looks a source up by its [ExtensionSourceClient.key].
   ExtensionSourceClient? source(String key) =>

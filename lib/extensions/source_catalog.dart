@@ -38,6 +38,9 @@ class SourceInfo {
   /// The manifest's `maxConcurrentEpisodes`.
   final int defaultConcurrency;
 
+  /// The manifest's `priority`.
+  final int priority;
+
   const SourceInfo({
     required this.id,
     required this.name,
@@ -48,6 +51,7 @@ class SourceInfo {
     this.color,
     this.usesBrowser = false,
     this.defaultConcurrency = 5,
+    this.priority = 0,
   });
 
   bool get isTorrent => kind == SourceKind.torrents;
@@ -56,6 +60,7 @@ class SourceInfo {
 /// The installed sources, read from manifests without running any extension
 /// code, so the UI isolate can list them while the worker runs them.
 class SourceCatalog {
+  /// In default order: manifest `priority`, highest first, then id.
   final List<SourceInfo> sources;
 
   /// Hosts whose requests go through the embedded browser.
@@ -136,8 +141,16 @@ class SourceCatalog {
               color: manifest.color,
               usesBrowser: manifest.browserHosts.isNotEmpty,
               defaultConcurrency: source.maxConcurrentEpisodes,
+              priority: source.priority,
             ),
-      ],
+      ]..sort(
+        (a, b) => compareSourceDefaults(
+          a.priority,
+          a.id.value,
+          b.priority,
+          b.id.value,
+        ),
+      ),
       browserOrigins: {
         for (final manifest in manifests)
           for (final host in manifest.browserHosts) host: Uri.https(host, '/'),

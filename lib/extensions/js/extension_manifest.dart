@@ -216,6 +216,10 @@ class ExtensionSourceManifest {
   /// How many episodes are resolved at once while planning.
   final int maxConcurrentEpisodes;
 
+  /// Where the source goes among those the user hasn't ordered, highest
+  /// first.
+  final int priority;
+
   bool get searchesTorrents => capabilities.contains(torrentSearchCapability);
 
   Set<String> get requiredOperations =>
@@ -226,6 +230,7 @@ class ExtensionSourceManifest {
     required this.name,
     this.capabilities = const {},
     this.maxConcurrentEpisodes = 5,
+    this.priority = 0,
   });
 
   factory ExtensionSourceManifest.fromJson(Map<String, Object?> json) {
@@ -240,6 +245,11 @@ class ExtensionSourceManifest {
       maxConcurrentEpisodes: json['maxConcurrentEpisodes'] == null
           ? 5
           : _positive(json['maxConcurrentEpisodes'], 'maxConcurrentEpisodes'),
+      priority: switch (json['priority']) {
+        null => 0,
+        final int priority => priority,
+        _ => throw const FormatException('"priority" must be an integer'),
+      },
     );
   }
 }
@@ -336,6 +346,15 @@ List<String> _strings(
 Map<String, Object?> _map(Object? value, String key) => value is Map
     ? value.cast<String, Object?>()
     : throw FormatException('"$key" must be an object');
+
+/// Default source order for sources the user hasn't ranked: [priority],
+/// highest first, then [key] so the order is stable.
+int compareSourceDefaults(
+  int priorityA,
+  String keyA,
+  int priorityB,
+  String keyB,
+) => priorityB != priorityA ? priorityB - priorityA : keyA.compareTo(keyB);
 
 int _positive(Object? value, String key) => value is int && value > 0
     ? value

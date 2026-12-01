@@ -14,7 +14,12 @@ void main() {
 
   tearDown(() => extensions.delete(recursive: true));
 
-  Future<void> install(String id, String name, List<String> sources) async {
+  Future<void> install(
+    String id,
+    String name,
+    List<String> sources, {
+    int? priority,
+  }) async {
     final folder = await Directory(path.join(extensions.path, id)).create();
     await File(path.join(folder.path, 'manifest.json')).writeAsString(
       jsonEncode({
@@ -24,7 +29,8 @@ void main() {
         'apiVersion': 1,
         'hosts': ['example.com'],
         'sources': [
-          for (final source in sources) {'id': 'main', 'name': source},
+          for (final source in sources)
+            {'id': 'main', 'name': source, 'priority': ?priority},
         ],
       }),
     );
@@ -47,5 +53,26 @@ void main() {
       'gamma/main': 'Shared · gamma',
       'delta/main': 'Unique',
     });
+  });
+
+  test('sources are ordered by priority, highest first, then id', () async {
+    await install('alpha', 'Alpha', ['Alpha']);
+    await install('beta', 'Beta', ['Beta'], priority: 10);
+    await install('gamma', 'Gamma', ['Gamma'], priority: 20);
+    await install('delta', 'Delta', ['Delta'], priority: -1);
+    await install('epsilon', 'Epsilon', ['Epsilon']);
+
+    final ids = [
+      for (final source in (await SourceCatalog.load(extensions)).sources)
+        source.id.value,
+    ];
+
+    expect(ids, [
+      'gamma/main',
+      'beta/main',
+      'alpha/main',
+      'epsilon/main',
+      'delta/main',
+    ]);
   });
 }

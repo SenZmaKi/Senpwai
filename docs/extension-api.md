@@ -35,7 +35,8 @@ The script runs on QuickJS (ES2023). There is no DOM, no `fetch`, no
       "id": "example",
       "name": "Example",
       "capabilities": [],
-      "maxConcurrentEpisodes": 5
+      "maxConcurrentEpisodes": 5,
+      "priority": 0
     }
   ],
   "settings": [
@@ -53,6 +54,7 @@ The script runs on QuickJS (ES2023). There is no DOM, no `fetch`, no
 | `browserHosts` | Hosts whose requests go through the in-app WebView session, for sites behind browser challenges. Each one must also be in `hosts`. |
 | `hostConcurrency` | Maximum concurrent requests per exact host. |
 | `sources[].maxConcurrentEpisodes` | Episodes resolved at once while planning. Defaults to 5. |
+| `sources[].priority` | Integer, defaults to 0. Sources the user hasn't ordered under Source Priority are tried highest first, ties by `<extension>/<source>` id. |
 | `sources[].capabilities` | Feature flags. `torrentSearch` makes the source a torrent index (see below). |
 | `settings` | `toggle` (bool), `text` (string) or `select` (one of `options`), each with a `key`, `label`, `default` and optional `description`. Users edit them from the extension's settings button on the Extensions page; values arrive in `ctx.settings`, falling back to `default`. |
 
