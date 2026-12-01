@@ -94,8 +94,8 @@ class _GithubStarDialogState extends State<_GithubStarDialog> {
               const SizedBox(height: 8),
               Text(
                 _prettyPlease
-                    ? 'Just one tiny star? I pwomise to be normal about it.'
-                    : 'A GitHub star helps more people find it.',
+                    ? 'Just one tiny star?'
+                    : 'A GitHub star is free and helps more people find it.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
               ),

@@ -592,6 +592,14 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  Future<void> setBackgroundDownloads(bool enabled) {
+    return _commit(
+      state.copyWith(
+        anilist: state.anilist.copyWith(backgroundDownloads: enabled),
+      ),
+    );
+  }
+
   Future<void> setImageCacheMaxBytes(int bytes) {
     return _commit(
       state.copyWith(

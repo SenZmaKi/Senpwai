@@ -848,10 +848,15 @@ class AnilistPreferences {
   static const defaultTrackerCheckIntervalHours = 1;
 
   final int trackerCheckIntervalHours;
+
+  /// Whether background tracker checks on Android may start downloads. Off,
+  /// they only notify and the episodes queue when the app opens.
+  final bool backgroundDownloads;
   final String accessToken;
 
   const AnilistPreferences({
     this.trackerCheckIntervalHours = defaultTrackerCheckIntervalHours,
+    this.backgroundDownloads = true,
     this.accessToken = '',
   });
 
@@ -861,20 +866,24 @@ class AnilistPreferences {
           json['trackerCheckIntervalHours'],
           defaultTrackerCheckIntervalHours,
         ),
+        backgroundDownloads: _boolValue(json['backgroundDownloads'], true),
         accessToken: _stringValue(json['accessToken'], ''),
       );
 
   Map<String, dynamic> toJson() => {
     'trackerCheckIntervalHours': trackerCheckIntervalHours,
+    'backgroundDownloads': backgroundDownloads,
     'accessToken': accessToken,
   };
 
   AnilistPreferences copyWith({
     int? trackerCheckIntervalHours,
+    bool? backgroundDownloads,
     String? accessToken,
   }) => AnilistPreferences(
     trackerCheckIntervalHours:
         trackerCheckIntervalHours ?? this.trackerCheckIntervalHours,
+    backgroundDownloads: backgroundDownloads ?? this.backgroundDownloads,
     accessToken: accessToken ?? this.accessToken,
   );
 }

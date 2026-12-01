@@ -101,8 +101,12 @@ class TrackingSettingsSection extends ConsumerWidget {
                   ),
                 ),
               ),
-            if (BackgroundDownloadsPermission.applies)
+            if (BackgroundDownloadsPermission.applies &&
+                settings != null &&
+                notifier != null)
               BackgroundDownloadsTile(
+                settings: settings!,
+                notifier: notifier!,
                 enabled: !trackerDisabled,
                 searchQuery: searchQuery,
               ),

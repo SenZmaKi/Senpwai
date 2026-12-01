@@ -111,6 +111,11 @@ class _ServiceTrackingDownloads implements TrackingDownloads {
   Future<EnqueuedDownloadsResult> enqueueBatch(
     PreparedDownloadBatch batch,
   ) async {
+    if (!AppPersistence.settings.anilist.backgroundDownloads) {
+      throw const DownloadServiceStartNotAllowed(
+        'Background downloads are turned off',
+      );
+    }
     await ensureDownloadService();
     final result = await DownloadServiceChannel.request('enqueueBatch', {
       'batch': DownloadRuntimeCodec.encodePreparedBatch(batch),

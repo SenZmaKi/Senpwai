@@ -102,7 +102,10 @@ class TrackingNotifier extends Notifier<TrackingState> {
       downloadFolder: downloadFolder,
     );
     // Ask once, when tracking starts, so background checks can download.
-    if (firstTracked) await BackgroundDownloadsPermission.request();
+    if (firstTracked &&
+        ref.read(AppSettingsNotifier.provider).anilist.backgroundDownloads) {
+      await BackgroundDownloadsPermission.request();
+    }
   }
 
   Future<void> updatePreferences(
