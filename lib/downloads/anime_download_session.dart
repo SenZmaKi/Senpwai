@@ -267,8 +267,12 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
       unawaited(_filesystemWatchSubscription?.cancel());
     });
     Future.microtask(_initialize);
+    // The folder scan refines these, but file names never wait on the disk.
+    final fileIdentity = DownloadTargetPlanner.fileIdentityFor(_anime);
     return AnimeDownloadSessionState(
       anime: _anime,
+      resolvedFileTitle: fileIdentity.fileTitle,
+      resolvedFileSeasonNumber: fileIdentity.seasonNumber,
       selectedSource: tracked?.preferredSource,
       sourceSelectedByUser: tracked?.sourceSelectedByUser ?? false,
       downloadFolder: tracked?.downloadFolder,

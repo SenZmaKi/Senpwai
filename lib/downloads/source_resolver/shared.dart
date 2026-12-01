@@ -31,7 +31,8 @@ class SourceMatchState<T> {
   bool get isFailed => status == SourceMatchStatus.failed;
 }
 
-Future<SourceMatchState<SourceMatch<T>>> resolveScoredSourceMatch<T>({
+/// Resolves to the best-scoring result itself; callers plan with it directly.
+Future<SourceMatchState<T>> resolveScoredSourceMatch<T>({
   required String sourceName,
   required Logger logger,
   required Future<List<SourceMatch<T>>> Function() loadMatches,
@@ -41,7 +42,7 @@ Future<SourceMatchState<SourceMatch<T>>> resolveScoredSourceMatch<T>({
     if (matches.isEmpty || matches.first.score < Constants.minMatchScore) {
       return const SourceMatchState.failed('No match found', noMatch: true);
     }
-    return SourceMatchState.matched(matches.first);
+    return SourceMatchState.matched(matches.first.result);
   } catch (error, stackTrace) {
     logger.warningWithMetadata(
       '$sourceName matching failed',

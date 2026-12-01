@@ -26,13 +26,12 @@ class ExtensionSourceResolver {
 
   ExtensionSourceResolver(this._source);
 
-  Future<SourceMatchState<ExtensionSourceMatch>> resolve(
-    AnilistAnimeBase anime,
-  ) => resolveScoredSourceMatch(
-    sourceName: _source.name,
-    logger: _log,
-    loadMatches: () => match(anime),
-  );
+  Future<SourceMatchState<ExtensionAnime>> resolve(AnilistAnimeBase anime) =>
+      resolveScoredSourceMatch(
+        sourceName: _source.name,
+        logger: _log,
+        loadMatches: () => match(anime),
+      );
 
   Future<List<ExtensionSourceMatch>> match(AnilistAnimeBase anime) async {
     final titleCandidates = anime.title.toTitleCandidates();

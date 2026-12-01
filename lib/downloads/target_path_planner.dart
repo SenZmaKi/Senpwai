@@ -337,12 +337,18 @@ class DownloadTargetPlanner {
         .toSet();
     if (normalizedCandidates.isEmpty) return null;
 
-    await for (final entity in parentDirectory.list(followLinks: false)) {
-      if (entity is! Directory) continue;
-      final entityName = path.basename(entity.path);
-      if (normalizedCandidates.contains(_normalizeForMatch(entityName))) {
-        return entity;
+    // An unreadable folder (e.g. outside the macOS sandbox) has no folder to
+    // reuse; writing to it reports the access problem when downloading.
+    try {
+      await for (final entity in parentDirectory.list(followLinks: false)) {
+        if (entity is! Directory) continue;
+        final entityName = path.basename(entity.path);
+        if (normalizedCandidates.contains(_normalizeForMatch(entityName))) {
+          return entity;
+        }
       }
+    } on FileSystemException {
+      return null;
     }
     return null;
   }

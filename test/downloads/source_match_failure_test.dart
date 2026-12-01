@@ -5,7 +5,7 @@ import 'package:senpwai/sources/shared/matcher/shared.dart';
 
 void main() {
   test('an empty search is distinct from a failed search', () async {
-    Future<SourceMatchState<SourceMatch<String>>> resolve(
+    Future<SourceMatchState<String>> resolve(
       Future<List<SourceMatch<String>>> Function() load,
     ) => resolveScoredSourceMatch<String>(
       sourceName: 'Example',
