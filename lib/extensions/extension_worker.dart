@@ -18,11 +18,15 @@ class ExtensionWorkerContext {
   /// Surfaces a request that is waiting for connectivity in the UI.
   final void Function(DioException error) reportOffline;
 
+  /// Reports an extension whose site looks moved or down.
+  final void Function(String extensionId) reportUnreachable;
+
   const ExtensionWorkerContext({
     required this.config,
     required this.browserTransport,
     required this.forwardDiagnosticLog,
     required this.reportOffline,
+    required this.reportUnreachable,
   });
 }
 
@@ -71,6 +75,8 @@ Future<void> _runWorker(ExtensionWorkerSpawn spawn) async {
         reportOffline: (error) => hostPort.send(
           WorkerOfflineMessage(transferableError(error) as DioException),
         ),
+        reportUnreachable: (extensionId) =>
+            hostPort.send(WorkerSourceUnreachableMessage(extensionId)),
       ),
     );
   } on Object catch (error, stackTrace) {

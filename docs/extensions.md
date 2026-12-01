@@ -45,8 +45,10 @@ Download isolate (desktop) / Android foreground-service engine:
 
 - `IsolateExtensionHost` spawns the worker lazily, restarts it after it dies,
   and sends a fresh `ExtensionWorkerSettings` snapshot with every call.
-  `reloadExtensions()` stops the worker so the next call loads the current
-  extensions.
+  `reloadExtensions()` retires the worker: calls in flight finish on the old
+  extensions (for up to a minute), and new calls wait for them before a new
+  worker loads the current extensions, so two workers never share the
+  cookie jar and caches.
 - The worker shares the UI isolate's group, so messages carry objects
   directly. Closures sent across (browser navigation policies) capture only
   sendable values.
@@ -144,6 +146,14 @@ Download isolate (desktop) / Android foreground-service engine:
   (`lib/ui/pages/extensions_page/`). The add-repository control offers GitHub
   (the default) or URL. Each repository lists install, update and uninstall,
   and removing a repository uninstalls what came from it.
+- **Auto-update:** `ExtensionsNotifier` updates installed extensions without
+  asking, and `ExtensionUpdateToast` reports what changed. It checks every
+  repository at launch, and an extension's repository again when its site
+  looks moved or down, at most once an hour per repository. `JsHostApi`
+  raises that signal on connection failures with a working connection, on
+  CDN "site down" statuses (502, 504, 521–523, 530), and on redirects to a
+  host the manifest doesn't declare. It travels as
+  `WorkerSourceUnreachableMessage` to `AppPersistence.unreachableExtensions`.
 
 ## Known gaps
 

@@ -52,7 +52,13 @@ const _maxHtmlNodesPerCall = 100000;
 /// resolving links one after another keeps reusing them.
 const _formSessionGrace = Duration(seconds: 5);
 
+/// Statuses a CDN answers when the site behind it is down.
+const _siteDownStatuses = {502, 504, 521, 522, 523, 530};
+
 class JsHostApi {
+  /// Told when a request suggests the extension's site moved or went down.
+  static void Function(String extensionId)? onUnreachable;
+
   final ExtensionManifest manifest;
   final Dio Function() _dio;
 
@@ -102,6 +108,27 @@ class JsHostApi {
   };
 
   Future<Map<String, Object?>> _http(Map<String, Object?> args) async {
+    try {
+      final response = await _request(args);
+      if (_siteDownStatuses.contains(response['status'])) _reportUnreachable();
+      return response;
+    } on DioException catch (error) {
+      // Offline requests wait in the connectivity interceptor, so these
+      // failures happened with a working connection.
+      if (_siteDownStatuses.contains(error.response?.statusCode) ||
+          (error.response == null &&
+              (error.type == DioExceptionType.connectionError ||
+                  error.type == DioExceptionType.connectionTimeout ||
+                  error.type == DioExceptionType.badCertificate))) {
+        _reportUnreachable();
+      }
+      rethrow;
+    }
+  }
+
+  void _reportUnreachable() => onUnreachable?.call(manifest.id);
+
+  Future<Map<String, Object?>> _request(Map<String, Object?> args) async {
     final url = Uri.parse(args['url'] as String);
     final query = (args['query'] as Map?)?.map(
       (key, value) => MapEntry('$key', '$value'),
@@ -181,7 +208,7 @@ class JsHostApi {
           throw ExtensionHostException('Too many redirects from $url');
         }
         uri = uri.resolve(location);
-        _checkRequestUri(uri);
+        _checkRedirect(uri);
         if (status == 303 ||
             ((status == 301 || status == 302) && method == 'POST')) {
           method = 'GET';
@@ -192,7 +219,7 @@ class JsHostApi {
       // A captured navigation leaves for a file host; the extension hands
       // that URL back as a download, which is checked as one.
       if (mode != BrowserExecutionMode.submitForm) {
-        _checkRequestUri(response.realUri);
+        _checkRedirect(response.realUri);
       }
       return {
         'status': status,
@@ -268,6 +295,13 @@ class JsHostApi {
         'declare',
       );
     }
+  }
+
+  /// A redirect to a host the manifest doesn't declare usually means the
+  /// site moved.
+  void _checkRedirect(Uri uri) {
+    if (!manifest.allowsHost(uri.host)) _reportUnreachable();
+    _checkRequestUri(uri);
   }
 
   CacheOptions _forceCache(Duration ttl) => NetConfig.getInstance()

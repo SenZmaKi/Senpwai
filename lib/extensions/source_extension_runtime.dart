@@ -12,6 +12,7 @@ import 'package:senpwai/extensions/extension_protocol.dart';
 import 'package:senpwai/extensions/extension_worker.dart';
 import 'package:senpwai/extensions/js/extension_registry.dart';
 import 'package:senpwai/extensions/js/extension_source.dart';
+import 'package:senpwai/extensions/js/js_host_api.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/net.dart';
@@ -41,6 +42,7 @@ Future<ExtensionWorkerRuntime> bootstrapSourceExtensionWorker(
   GlobalDio.connectivityInterceptor?.setOfflineNetworkErrorCallback(
     context.reportOffline,
   );
+  JsHostApi.onUnreachable = context.reportUnreachable;
   final extensions = await JsExtensionRegistry.load(paths.extensionsDirectory);
   return _SourceExtensionRuntime(LocalExtensionHost(extensions: extensions));
 }

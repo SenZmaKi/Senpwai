@@ -16,6 +16,7 @@ import 'package:senpwai/ui/shared/anilist.dart';
 import 'package:senpwai/ui/shared/app_error_diagnostics.dart';
 import 'package:senpwai/ui/components/desktop_exit_dialog.dart';
 import 'package:senpwai/ui/components/toast.dart';
+import 'package:senpwai/ui/components/extension_update_toast.dart';
 import 'package:senpwai/ui/components/github_star_prompt.dart';
 import 'package:senpwai/ui/pages/downloads_page.dart';
 import 'package:senpwai/ui/pages/home_page.dart';
@@ -260,22 +261,24 @@ class _AppRootState extends ConsumerState<_AppRoot> {
         }
       },
       child: BrowserFailurePrompt(
-        child: AppShell(
-          currentIndex: currentPage.index,
-          onDestinationChanged: (i) =>
-              ref.read(AppPageNotifier.provider.notifier).setIndex(i),
-          viewer: anilist.viewer,
-          isAuthLoading: anilist.isAuthLoading,
-          onAvatarTap: () => _handleAvatarTap(anilist.viewer),
-          onUpdateReady: _handleUpdateReady,
-          body: IndexedStack(
-            index: currentPage.index,
-            children: [
-              HomePage(onLoginTap: _handleLogin),
-              const SearchPage(),
-              const DownloadsPage(),
-              SettingsPage(onMobileCategoryChanged: _setSettingsCategoryOpen),
-            ],
+        child: ExtensionUpdateToast(
+          child: AppShell(
+            currentIndex: currentPage.index,
+            onDestinationChanged: (i) =>
+                ref.read(AppPageNotifier.provider.notifier).setIndex(i),
+            viewer: anilist.viewer,
+            isAuthLoading: anilist.isAuthLoading,
+            onAvatarTap: () => _handleAvatarTap(anilist.viewer),
+            onUpdateReady: _handleUpdateReady,
+            body: IndexedStack(
+              index: currentPage.index,
+              children: [
+                HomePage(onLoginTap: _handleLogin),
+                const SearchPage(),
+                const DownloadsPage(),
+                SettingsPage(onMobileCategoryChanged: _setSettingsCategoryOpen),
+              ],
+            ),
           ),
         ),
       ),

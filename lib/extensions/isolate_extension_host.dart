@@ -30,7 +30,13 @@ class IsolateExtensionHost implements ExtensionHost {
   /// Receives the worker's offline notifications, which are debounced there.
   final void Function(DioException error)? onOffline;
 
+  /// Receives the ids of extensions whose site looks moved or down.
+  final void Function(String extensionId)? onSourceUnreachable;
+
   Future<_Worker>? _worker;
+
+  /// The worker a reload replaced, finishing its calls before it stops.
+  Future<void>? _retiring;
   var _disposed = false;
 
   IsolateExtensionHost({
@@ -39,6 +45,7 @@ class IsolateExtensionHost implements ExtensionHost {
     this.browserTransport,
     this.bootstrap = bootstrapSourceExtensionWorker,
     this.onOffline,
+    this.onSourceUnreachable,
   });
 
   @override
@@ -103,9 +110,28 @@ class IsolateExtensionHost implements ExtensionHost {
   Future<void> clearNetworkSession() => _call(const ClearNetworkSessionCall());
 
   /// Extensions load when the worker starts, so the next call starts a new
-  /// one. Calls still running in the old worker fail.
+  /// one once the calls still running in the old worker finish, or after
+  /// [_retireTimeout], when they fail.
   @override
-  Future<void> reloadExtensions() => _stopWorker();
+  Future<void> reloadExtensions() async {
+    final worker = _worker;
+    _worker = null;
+    if (worker == null) return;
+    final retiring = _retire(worker);
+    _retiring = retiring;
+    await retiring;
+    if (identical(_retiring, retiring)) _retiring = null;
+  }
+
+  static const _retireTimeout = Duration(minutes: 1);
+
+  Future<void> _retire(Future<_Worker> worker) async {
+    try {
+      await (await worker).stopWhenIdle(_retireTimeout);
+    } on Object {
+      // A worker that failed to start has nothing left to stop.
+    }
+  }
 
   /// Calls inside a [runWithRequestCancelToken] scope are cancelled in the
   /// worker when that scope's token is cancelled.
@@ -117,6 +143,8 @@ class IsolateExtensionHost implements ExtensionHost {
     final cancelToken = currentRequestCancelToken();
     throwIfRequestScopeCancelled();
     final settings = call.needsSettings ? await readSettings() : null;
+    // Two workers would share the cookie jar and caches on disk.
+    if (_retiring case final retiring?) await retiring;
     final worker = await _ensureWorker();
     throwIfRequestScopeCancelled();
     return await worker.call(
@@ -191,8 +219,12 @@ class _Worker {
   final BrowserTransportServer _browser;
   final void Function() _onStopped;
   final void Function(DioException error)? _onOffline;
+  final void Function(String extensionId)? _onSourceUnreachable;
   final _calls = <int, _PendingCall>{};
   var _nextCallId = 0;
+
+  /// Completes once no calls are left, while [stopWhenIdle] waits for that.
+  Completer<void>? _drained;
 
   _Worker._(
     this._port,
@@ -201,6 +233,7 @@ class _Worker {
     this._browser,
     this._onStopped,
     this._onOffline,
+    this._onSourceUnreachable,
   );
 
   static Future<_Worker> spawn(
@@ -257,6 +290,7 @@ class _Worker {
           BrowserTransportServer(host.browserTransport, commandPort.send),
           onStopped,
           host.onOffline,
+          host.onSourceUnreachable,
         );
         unawaited(worker._listen(messages, errors));
         return worker;
@@ -295,7 +329,7 @@ class _Worker {
     try {
       _commandPort.send(CallMessage(id, call, settings));
     } on ArgumentError catch (error) {
-      _calls.remove(id);
+      _take(id);
       return Future.error(
         ExtensionHostException(
           'The ${call.runtimeType} request cannot leave the UI isolate: '
@@ -304,7 +338,7 @@ class _Worker {
       );
     }
     cancelToken?.whenCancel.then((_) {
-      final cancelled = _calls.remove(id);
+      final cancelled = _take(id);
       if (cancelled == null) return;
       _commandPort.send(CancelCallMessage(id));
       cancelled.completer.completeError(const RequestScopeCancelled());
@@ -340,14 +374,13 @@ class _Worker {
   void _handle(FromWorkerMessage message) {
     switch (message) {
       case CallResultMessage(:final id, :final value):
-        _calls.remove(id)?.completer.complete(value);
+        _take(id)?.completer.complete(value);
       case CallFailureMessage(:final id, :final error, :final stackTrace):
-        _calls
-            .remove(id)
-            ?.completer
-            .completeError(error, StackTrace.fromString(stackTrace));
+        _take(
+          id,
+        )?.completer.completeError(error, StackTrace.fromString(stackTrace));
       case CallCancelledMessage(:final id):
-        final call = _calls.remove(id);
+        final call = _take(id);
         // Cancel the caller's scope as the in-isolate design did, so callers
         // treat it as a cancellation rather than a failure.
         final cancelToken = call?.cancelToken;
@@ -357,6 +390,8 @@ class _Worker {
         call?.completer.completeError(const RequestScopeCancelled());
       case WorkerOfflineMessage(:final error):
         _onOffline?.call(error);
+      case WorkerSourceUnreachableMessage(:final extensionId):
+        _onSourceUnreachable?.call(extensionId);
       case CallProgressMessage(:final id, :final progress):
         _calls[id]?.onProgress?.call(progress);
       case WorkerLogMessage(:final text):
@@ -382,6 +417,8 @@ class _Worker {
     _port.close();
     final calls = _calls.values.toList();
     _calls.clear();
+    _drained?.complete();
+    _drained = null;
     for (final call in calls) {
       call.completer.completeError(
         const ExtensionHostException(
@@ -394,4 +431,21 @@ class _Worker {
   }
 
   Future<void> stop() => _shutdown();
+
+  Future<void> stopWhenIdle(Duration timeout) async {
+    if (_calls.isNotEmpty) {
+      final drained = _drained = Completer<void>();
+      await drained.future.timeout(timeout, onTimeout: () {});
+    }
+    await stop();
+  }
+
+  _PendingCall? _take(int id) {
+    final call = _calls.remove(id);
+    if (_calls.isEmpty) {
+      _drained?.complete();
+      _drained = null;
+    }
+    return call;
+  }
 }

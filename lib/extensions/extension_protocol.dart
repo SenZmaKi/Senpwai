@@ -274,6 +274,14 @@ final class WorkerOfflineMessage extends FromWorkerMessage {
   const WorkerOfflineMessage(this.error);
 }
 
+/// A request of extension [extensionId] failed as if its site moved or went
+/// down, so a newer version may fix it.
+final class WorkerSourceUnreachableMessage extends FromWorkerMessage {
+  final String extensionId;
+
+  const WorkerSourceUnreachableMessage(this.extensionId);
+}
+
 final class WorkerLogMessage extends FromWorkerMessage {
   final String text;
 

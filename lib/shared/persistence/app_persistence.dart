@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:senpwai/extensions/extension_host.dart';
@@ -28,6 +29,15 @@ class AppPersistence {
   /// The installed sources. Replaced after every install, update or
   /// uninstall.
   static SourceCatalog sources = SourceCatalog.empty;
+
+  static final _unreachableExtensions = StreamController<String>.broadcast();
+
+  /// Ids of extensions whose site looks moved or down.
+  static Stream<String> get unreachableExtensions =>
+      _unreachableExtensions.stream;
+
+  static void reportUnreachableExtension(String extensionId) =>
+      _unreachableExtensions.add(extensionId);
 
   AppPersistence._();
 
@@ -178,6 +188,7 @@ class AppPersistence {
       browserTransport: BrowserTransportService.instance,
       onOffline: (error) =>
           GlobalDio.connectivityInterceptor?.reportOfflineNetworkError(error),
+      onSourceUnreachable: reportUnreachableExtension,
       readSettings: () async =>
           ExtensionWorkerSettings.from(AppPersistence.settings),
     );

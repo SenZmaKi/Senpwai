@@ -32,6 +32,7 @@ void main() {
     ExtensionWorkerBootstrap bootstrap = _scriptedBootstrap,
     Future<ExtensionWorkerSettings> Function()? readSettings,
     void Function(DioException error)? onOffline,
+    void Function(String extensionId)? onSourceUnreachable,
   }) => IsolateExtensionHost(
     config: const ExtensionWorkerConfig(
       appDataRootPath: '',
@@ -40,6 +41,7 @@ void main() {
     browserTransport: browserTransport,
     bootstrap: bootstrap,
     onOffline: onOffline,
+    onSourceUnreachable: onSourceUnreachable,
     readSettings: readSettings ?? () async => _settings(directoryVersion),
   );
 
@@ -271,6 +273,28 @@ void main() {
     expect(offline.single.requestOptions.uri.host, 'offline.test');
   });
 
+  test('forwards unreachable sources to the UI', () async {
+    final unreachable = <String>[];
+    final notifying = createHost(onSourceUnreachable: unreachable.add);
+    addTearDown(notifying.dispose);
+    expect(await run('unreachable', notifying), 'ok');
+    await _eventually(() async => unreachable.isNotEmpty);
+    expect(unreachable, ['example']);
+  });
+
+  test('reloading lets in-flight calls finish before a new worker', () async {
+    final id = await run('worker-id');
+    final finished = <String>[];
+    final slow = run('slow-worker-id').whenComplete(() => finished.add('old'));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final reload = host.reloadExtensions();
+    final next = run('worker-id').whenComplete(() => finished.add('new'));
+    expect(await slow, id);
+    expect(await next, isNot(id));
+    await reload;
+    expect(finished, ['old', 'new']);
+  });
+
   test('reports startup failures on every call', () async {
     final failing = createHost(bootstrap: _failingBootstrap);
     addTearDown(failing.dispose);
@@ -398,7 +422,11 @@ Future<ExtensionWorkerRuntime> _scriptedBootstrap(
   // The real bootstrap logs while starting; the handshake must tolerate it.
   context.forwardDiagnosticLog('scripted worker starting');
   return _ScriptedRuntime(
-    _ScriptedHost(context.browserTransport, context.reportOffline),
+    _ScriptedHost(
+      context.browserTransport,
+      context.reportOffline,
+      context.reportUnreachable,
+    ),
   );
 }
 
@@ -455,11 +483,12 @@ BrowserTransportRequest _browserRequest(
 class _ScriptedHost extends Fake implements ExtensionHost {
   final BrowserTransport browser;
   final void Function(DioException error) reportOffline;
+  final void Function(String extensionId) reportUnreachable;
   final workerId = Random().nextInt(1 << 32);
   ExtensionWorkerSettings? settings;
   var lastHangWasCancelled = false;
 
-  _ScriptedHost(this.browser, this.reportOffline);
+  _ScriptedHost(this.browser, this.reportOffline, this.reportUnreachable);
 
   @override
   Future<void> clearHttpCache() async {}
@@ -487,6 +516,12 @@ class _ScriptedHost extends Fake implements ExtensionHost {
         return 'v${settings!.liveSearchCacheTtl.inMinutes} ${source.value}';
       case 'worker-id':
         return workerId;
+      case 'slow-worker-id':
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return workerId;
+      case 'unreachable':
+        reportUnreachable('example');
+        return 'ok';
       case 'hang':
         await currentRequestCancelToken()?.whenCancel;
         lastHangWasCancelled = true;

@@ -36,6 +36,14 @@ class InstalledExtension {
   });
 }
 
+/// Extensions updated without the user asking. Every update is a new
+/// instance, so listeners see repeated updates of the same versions.
+class ExtensionAutoUpdate {
+  final List<({String name, String version})> updated;
+
+  const ExtensionAutoUpdate(this.updated);
+}
+
 typedef InstallAllResult = ({
   List<String> installed,
   Map<String, Object> failed,
@@ -53,12 +61,15 @@ class ExtensionsState {
   /// Extension ids and repository keys with an operation in flight.
   final Set<String> busy;
 
+  final ExtensionAutoUpdate? lastAutoUpdate;
+
   const ExtensionsState({
     required this.catalog,
     this.repositories = const [],
     this.indexes = const {},
     this.installed = const [],
     this.busy = const {},
+    this.lastAutoUpdate,
   });
 
   InstalledExtension? installedById(String id) =>
@@ -70,17 +81,23 @@ class ExtensionsState {
     Map<String, AsyncValue<RepositoryIndex>>? indexes,
     List<InstalledExtension>? installed,
     Set<String>? busy,
+    ExtensionAutoUpdate? lastAutoUpdate,
   }) => ExtensionsState(
     catalog: catalog ?? this.catalog,
     repositories: repositories ?? this.repositories,
     indexes: indexes ?? this.indexes,
     installed: installed ?? this.installed,
     busy: busy ?? this.busy,
+    lastAutoUpdate: lastAutoUpdate ?? this.lastAutoUpdate,
   );
 }
 
 /// Installed sources plus the repositories they come from. Every install,
 /// update or removal reloads the catalog and restarts the extension worker.
+///
+/// Updates install on their own: every repository is checked at launch, and
+/// a repository again when one of its extensions' sites looks moved or down,
+/// at most once per [_recheckInterval].
 class ExtensionsNotifier extends Notifier<ExtensionsState> {
   static final provider = NotifierProvider<ExtensionsNotifier, ExtensionsState>(
     ExtensionsNotifier.new,
@@ -94,9 +111,19 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
     dio: GlobalDio.getInstance(),
   );
 
+  static const _recheckInterval = Duration(hours: 1);
+
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+  final _lastChecked = <String, DateTime>{};
+
   @override
   ExtensionsState build() {
-    unawaited(_load());
+    final unreachable = AppPersistence.unreachableExtensions.listen(
+      _onUnreachable,
+    );
+    ref.onDispose(unreachable.cancel);
+    unawaited(_load().then((_) => _autoUpdate(state.repositories)));
     return ExtensionsState(catalog: AppPersistence.sources);
   }
 
@@ -165,6 +192,57 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
         if (installed.isNotEmpty) await _reload();
         return (installed: installed, failed: failed);
       });
+
+  /// Newer (or rolled back) versions [repository] lists of the extensions
+  /// installed from it.
+  List<RepositoryExtension> updatable(ExtensionRepository repository) => [
+    for (final entry
+        in state.indexes[repository.key]?.value?.extensions ??
+            const <RepositoryExtension>[])
+      if (state.installedById(entry.id) case final installed?
+          when entry.isCompatible &&
+              installed.record?.repositoryKey == repository.key &&
+              installed.version != entry.version)
+        entry,
+  ];
+
+  void _onUnreachable(String extensionId) {
+    final key = state.installedById(extensionId)?.record?.repositoryKey;
+    final repository = state.repositories
+        .where((repository) => repository.key == key)
+        .firstOrNull;
+    final checked = _lastChecked[key];
+    if (repository == null ||
+        (checked != null && clock().difference(checked) < _recheckInterval)) {
+      return;
+    }
+    unawaited(_autoUpdate([repository]));
+  }
+
+  Future<void> _autoUpdate(List<ExtensionRepository> repositories) async {
+    for (final repository in repositories) {
+      _lastChecked[repository.key] = clock();
+    }
+    await Future.wait(repositories.map(_fetch));
+    final updated = <({String name, String version})>[];
+    for (final repository in repositories) {
+      for (final entry in updatable(repository)) {
+        if (state.busy.contains(entry.id)) continue;
+        try {
+          await _busy(entry.id, () => _installer.install(repository, entry));
+          updated.add((name: entry.name, version: entry.version));
+        } on Object catch (error) {
+          _log.warningWithMetadata(
+            'Could not update extension',
+            metadata: {'extension': entry.id, 'error': '$error'},
+          );
+        }
+      }
+    }
+    if (updated.isEmpty) return;
+    await _reload();
+    state = state.copyWith(lastAutoUpdate: ExtensionAutoUpdate(updated));
+  }
 
   /// Removes [repository] and uninstalls the extensions installed from it.
   Future<void> removeRepository(ExtensionRepository repository) =>
