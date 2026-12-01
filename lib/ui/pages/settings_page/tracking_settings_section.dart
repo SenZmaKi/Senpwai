@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:senpwai/downloads/background_downloads_permission.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/tracking/notifier.dart';
 import 'package:senpwai/ui/pages/settings_page/anilist_account_card.dart';
+import 'package:senpwai/ui/pages/settings_page/background_downloads_tile.dart';
 import 'package:senpwai/ui/pages/settings_page/tracked_anime_tile.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_search.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_controls.dart';
@@ -27,12 +29,14 @@ class TrackingSettingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tracking = ref.watch(TrackingNotifier.provider);
     final trackingNotifier = ref.read(TrackingNotifier.provider.notifier);
-    final generalTrackingMatch = settingsSearchMatches(searchQuery, const [
+    final generalTrackingMatch = settingsSearchMatches(searchQuery, [
       'Tracking AniList',
       'Tracked Anime Auto-Downloader',
       'Monitors releases and automatically downloads new episodes',
       'Check interval',
-      'Check on launch then repeat while Senpwai is running',
+      _intervalSubtitle,
+      if (BackgroundDownloadsPermission.applies)
+        ...BackgroundDownloadsTile.searchTerms,
       'Disabled',
       'hours',
       'No tracked anime',
@@ -68,9 +72,7 @@ class TrackingSettingsSection extends ConsumerWidget {
               SettingsTile(
                 icon: Icons.schedule_rounded,
                 title: 'Check interval',
-                subtitle: trackerDisabled
-                    ? 'Disabled'
-                    : 'Check on launch, then repeat while Senpwai is running',
+                subtitle: trackerDisabled ? 'Disabled' : _intervalSubtitle,
                 searchQuery: searchQuery,
                 trailing: LimitSettingControl(
                   mode: trackerDisabled
@@ -99,6 +101,11 @@ class TrackingSettingsSection extends ConsumerWidget {
                   ),
                 ),
               ),
+            if (BackgroundDownloadsPermission.applies)
+              BackgroundDownloadsTile(
+                enabled: !trackerDisabled,
+                searchQuery: searchQuery,
+              ),
             _TrackedAnimeList(
               trackedAnime: tracking.trackedAnime,
               notifier: trackingNotifier,
@@ -112,6 +119,10 @@ class TrackingSettingsSection extends ConsumerWidget {
     );
   }
 }
+
+final _intervalSubtitle = BackgroundDownloadsPermission.applies
+    ? 'Check on launch, then in the background'
+    : 'Check on launch, then repeat while Senpwai is running';
 
 int _trackerIntervalForCustomValue(int hours) =>
     hours > 0 ? hours : AnilistPreferences.defaultTrackerCheckIntervalHours;

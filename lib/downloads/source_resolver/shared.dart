@@ -1,5 +1,6 @@
 import 'package:logging/logging.dart';
 import 'package:senpwai/shared/log.dart';
+import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/sources/shared/matcher/shared.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 
@@ -11,11 +12,16 @@ class SourceMatchState<T> {
   final String? error;
   final bool noMatch;
 
+  /// The source could not be reached right now, e.g. it needs the embedded
+  /// browser and no UI is running, so retrying later may match.
+  final bool retryable;
+
   const SourceMatchState._({
     required this.status,
     this.result,
     this.error,
     this.noMatch = false,
+    this.retryable = false,
   });
 
   const SourceMatchState.loading() : this._(status: SourceMatchStatus.loading);
@@ -23,8 +29,16 @@ class SourceMatchState<T> {
   const SourceMatchState.matched(T result)
     : this._(status: SourceMatchStatus.matched, result: result);
 
-  const SourceMatchState.failed(String error, {bool noMatch = false})
-    : this._(status: SourceMatchStatus.failed, error: error, noMatch: noMatch);
+  const SourceMatchState.failed(
+    String error, {
+    bool noMatch = false,
+    bool retryable = false,
+  }) : this._(
+         status: SourceMatchStatus.failed,
+         error: error,
+         noMatch: noMatch,
+         retryable: retryable,
+       );
 
   bool get isLoading => status == SourceMatchStatus.loading;
   bool get isMatched => status == SourceMatchStatus.matched;
@@ -48,6 +62,9 @@ Future<SourceMatchState<T>> resolveScoredSourceMatch<T>({
       '$sourceName matching failed',
       metadata: {'error': error.toString(), 'stack': stackTrace.toString()},
     );
-    return SourceMatchState.failed(error.toString());
+    return SourceMatchState.failed(
+      error.toString(),
+      retryable: error is BrowserUnavailableException,
+    );
   }
 }

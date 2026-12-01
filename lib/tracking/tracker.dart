@@ -6,6 +6,7 @@ import 'package:senpwai/anilist/client/unauthenticated.dart';
 import 'package:senpwai/anilist/enums.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
+import 'package:senpwai/downloads/download_service_channel.dart';
 import 'package:senpwai/downloads/filler_episodes.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
@@ -49,6 +50,17 @@ class TrackingPreparedBatch {
 }
 
 final _log = Logger('senpwai.tracking.tracker');
+
+/// A source the anime may match could not be reached right now, so the check
+/// is skipped instead of falling back to another source or reporting an error.
+class TrackingRetryLater implements Exception {
+  final String message;
+
+  const TrackingRetryLater(this.message);
+
+  @override
+  String toString() => 'TrackingRetryLater: $message';
+}
 
 class TrackingCheckResult {
   final List<TrackedAnime> trackedAnime;
@@ -133,6 +145,14 @@ class AnimeTracker {
         queuedEpisodeCount += checked.queuedEpisodes;
         events.addAll(checked.events);
       } on Object catch (error, stackTrace) {
+        if (_isRetryable(error)) {
+          _log.infoWithMetadata(
+            'Tracked anime check skipped until sources are reachable',
+            metadata: {'anilistId': tracked.anilistId, 'error': '$error'},
+          );
+          nextTrackedAnime.add(tracked);
+          continue;
+        }
         final title = tracked.animeSnapshot.title.display;
         _log.warningWithMetadata(
           'Tracked anime check failed',
@@ -314,17 +334,42 @@ class AnimeTracker {
         events: const <TrackingEvent>[],
       );
     }
-    final result = await enqueueBatch(batch);
-    if (result.queuedCount <= 0) {
-      throw StateError('The tracker prepared episodes but none were queued.');
-    }
-
-    final batchId = result.batchId;
     final title = freshAnime.title.display;
     final queuedEpisodes = requestedEpisodes
         .where((episode) => !batch.unavailableEpisodeNumbers.contains(episode))
         .toList();
     final episodeLabel = queuedEpisodes.length == 1 ? 'episode' : 'episodes';
+    final EnqueuedDownloadsResult result;
+    try {
+      result = await enqueueBatch(batch);
+    } on DownloadServiceStartNotAllowed {
+      // The next check with the app open queues them; the stable id replaces
+      // the notification instead of stacking one per background run.
+      return (
+        tracked: tracked.copyWith(
+          animeSnapshot: freshAnime,
+          lastCheckedAt: checkedAt,
+          updatedAt: checkedAt,
+        ),
+        queuedBatch: false,
+        queuedEpisodes: 0,
+        events: [
+          TrackingEvent(
+            id: 'deferred-${tracked.anilistId}',
+            kind: TrackingEventKind.deferred,
+            level: TrackingEventLevel.info,
+            title: 'New $episodeLabel ready',
+            description:
+                'Open Senpwai to download $title $episodeLabel ${_episodeListText(queuedEpisodes)}.',
+          ),
+        ],
+      );
+    }
+    if (result.queuedCount <= 0) {
+      throw StateError('The tracker prepared episodes but none were queued.');
+    }
+
+    final batchId = result.batchId;
     final events = <TrackingEvent>[
       TrackingEvent.create(
         kind: TrackingEventKind.queued,
@@ -373,6 +418,9 @@ class AnimeTracker {
       freshAnime,
       settings.sources,
     );
+    if (matches.bySource.values.any((match) => match.retryable)) {
+      throw const TrackingRetryLater('A source is temporarily unreachable.');
+    }
     final source = SourceSelection(settings.sources).selectPreferredSource(
       matches: matches,
       sourceSelectedByUser: tracked.sourceSelectedByUser,
@@ -432,6 +480,11 @@ class AnimeTracker {
     );
   }
 }
+
+bool _isRetryable(Object error) =>
+    error is TrackingRetryLater ||
+    (error is ExtensionHostException && error.retryable) ||
+    (error is DownloadUserError && error.retryable);
 
 TrackingEvent _finishedTrackingEvent(
   AnilistAnimeBase anime,

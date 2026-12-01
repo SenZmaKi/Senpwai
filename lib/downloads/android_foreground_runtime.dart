@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:path/path.dart' as path;
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'dart:ui';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logging/logging.dart';
+import 'package:senpwai/downloads/download_service_channel.dart';
 import 'package:senpwai/downloads/in_process_runtime.dart';
 import 'package:senpwai/downloads/http_refresh_bridge.dart';
 import 'package:senpwai/downloads/repository.dart';
@@ -39,7 +42,6 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
   final _stateController = StreamController<DownloadManagerState>.broadcast();
   final _updateStateController =
       StreamController<UpdateTransferState>.broadcast();
-  final _pendingRequests = <String, Completer<Object?>>{};
   int _maxDownloadBytesPerSecond;
   int _maxActiveHttpDownloads;
   int _httpConnectionsPerDownload;
@@ -48,9 +50,8 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
   NotificationPreferences _notificationSettings;
   var _stateSnapshot = const DownloadManagerState();
   var _updateStateSnapshot = const UpdateTransferState();
-  var _requestCounter = 0;
 
-  static bool _initialized = false;
+  static bool _communicationPortInitialized = false;
 
   AndroidForegroundDownloadRuntime({
     required int initialMaxDownloadBytesPerSecond,
@@ -66,7 +67,10 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
        _torrentSettings = initialTorrentSettings,
        _notificationSettings = initialNotificationSettings {
     if (Platform.isAndroid) {
-      _initializeForegroundTask();
+      if (!_communicationPortInitialized) {
+        FlutterForegroundTask.initCommunicationPort();
+        _communicationPortInitialized = true;
+      }
       FlutterForegroundTask.addTaskDataCallback(_onTaskData);
       unawaited(_attachToRunningService());
     }
@@ -199,17 +203,14 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
   Future<void> _sendSettingsIfRunning() async {
     if (!Platform.isAndroid) return;
     if (!await FlutterForegroundTask.isRunningService) {
-      final queue = File(
-        path.join(AppPersistence.paths.stateDirectory.path, 'downloads.json'),
-      );
-      if (!await queue.exists()) return;
-      final saved = await DownloadRepository(queue).load();
-      if (saved.state.items.every((i) => i.status.isTerminal)) {
-        _stateSnapshot = saved.state;
+      final saved = await loadSavedDownloadState();
+      if (saved == null) return;
+      if (saved.items.every((i) => i.status.isTerminal)) {
+        _stateSnapshot = saved;
         if (!_stateController.isClosed) _stateController.add(_stateSnapshot);
         return;
       }
-      await _ensureService();
+      await ensureDownloadService();
     }
     _sendCurrentSettings();
   }
@@ -262,74 +263,8 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
   @override
   Future<void> dispose() async {
     FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
-    for (final completer in _pendingRequests.values) {
-      if (!completer.isCompleted) {
-        completer.completeError(StateError('Download runtime detached.'));
-      }
-    }
-    _pendingRequests.clear();
     await _stateController.close();
     await _updateStateController.close();
-  }
-
-  void _initializeForegroundTask() {
-    if (_initialized) return;
-    FlutterForegroundTask.initCommunicationPort();
-    FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(
-        channelId: _progressChannelId,
-        channelName: 'Download progress',
-        channelDescription: 'Ongoing Senpwai download progress.',
-        channelImportance: NotificationChannelImportance.LOW,
-        priority: NotificationPriority.LOW,
-        enableVibration: false,
-        playSound: false,
-        showBadge: false,
-        onlyAlertOnce: true,
-      ),
-      iosNotificationOptions: const IOSNotificationOptions(
-        showNotification: false,
-      ),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.repeat(5000),
-        autoRunOnBoot: false,
-        autoRunOnMyPackageReplaced: false,
-        allowWakeLock: true,
-        allowWifiLock: true,
-        allowAutoRestart: true,
-        stopWithTask: false,
-      ),
-    );
-    _initialized = true;
-  }
-
-  Future<bool> _ensureService() async {
-    if (!Platform.isAndroid) return false;
-    if (await FlutterForegroundTask.isRunningService) return false;
-    final result = await FlutterForegroundTask.startService(
-      serviceId: _summaryNotificationId,
-      serviceTypes: const [ForegroundServiceTypes.dataSync],
-      notificationTitle: 'Senpwai downloads',
-      notificationText: 'Preparing downloads...',
-      notificationIcon: const NotificationIcon(
-        metaDataName: 'com.senpwai.download_notification_icon',
-      ),
-      notificationProgress: const NotificationProgress(
-        max: 0,
-        progress: 0,
-        indeterminate: true,
-      ),
-      notificationButtons: const [
-        NotificationButton(id: _actionPause, text: 'Pause'),
-        NotificationButton(id: _actionCancel, text: 'Cancel'),
-      ],
-      notificationInitialRoute: downloadsNotificationRoute,
-      callback: startDownloadForegroundTask,
-    );
-    if (result case ServiceRequestFailure(:final error)) {
-      throw StateError('Failed to start Android download service: $error');
-    }
-    return true;
   }
 
   Future<void> _sendVoidCommand(String type, _CommandPayload payload) async {
@@ -342,40 +277,26 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
     bool startIfNeeded = true,
     Duration? timeout,
   }) async {
-    final started = startIfNeeded ? await _ensureService() : false;
+    final started = startIfNeeded ? await ensureDownloadService() : false;
     if (!startIfNeeded && !await FlutterForegroundTask.isRunningService) {
       return null;
     }
     if (started) {
       _sendCurrentSettings();
     }
-    final requestId = _nextRequestId();
-    final completer = Completer<Object?>();
-    _pendingRequests[requestId] = completer;
-    FlutterForegroundTask.sendDataToTask({
-      'kind': 'command',
-      'requestId': requestId,
-      'type': type,
-      'payload': payload,
-    });
-    final future = completer.future;
-    if (timeout == null) return future;
-    return future.timeout(
-      timeout,
-      onTimeout: () {
-        _pendingRequests.remove(requestId);
-        throw TimeoutException('Timed out waiting for download command $type.');
-      },
-    );
+    return DownloadServiceChannel.request(type, payload, timeout: timeout);
   }
 
   void _sendUntrackedCommand(String type, _CommandPayload payload) {
-    FlutterForegroundTask.sendDataToTask({
-      'kind': 'command',
-      'requestId': '',
-      'type': type,
-      'payload': payload,
-    });
+    unawaited(
+      DownloadServiceChannel.request(type, payload).then(
+        (_) {},
+        onError: (Object error) => _log.warningWithMetadata(
+          'Download service command failed',
+          metadata: {'type': type, 'error': '$error'},
+        ),
+      ),
+    );
   }
 
   void _onTaskData(Object data) {
@@ -408,8 +329,6 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
         if (!_updateStateController.isClosed) {
           _updateStateController.add(next);
         }
-      case 'response':
-        _onResponse(message);
       case 'error':
         onError(
           title: _string(message['title']),
@@ -426,24 +345,95 @@ class AndroidForegroundDownloadRuntime implements DownloadRuntime {
         );
     }
   }
+}
 
-  void _onResponse(Map<String, Object?> message) {
-    final requestId = message['requestId'];
-    if (requestId is! String) return;
-    final completer = _pendingRequests.remove(requestId);
-    if (completer == null || completer.isCompleted) return;
-    final error = message['error'];
-    if (error is String && error.isNotEmpty) {
-      completer.completeError(StateError(error));
-    } else {
-      completer.complete(message['result']);
+bool _serviceConfigured = false;
+
+void _configureDownloadService() {
+  if (_serviceConfigured) return;
+  FlutterForegroundTask.init(
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: AndroidForegroundDownloadRuntime._progressChannelId,
+      channelName: 'Download progress',
+      channelDescription: 'Ongoing Senpwai download progress.',
+      channelImportance: NotificationChannelImportance.LOW,
+      priority: NotificationPriority.LOW,
+      enableVibration: false,
+      playSound: false,
+      showBadge: false,
+      onlyAlertOnce: true,
+    ),
+    iosNotificationOptions: const IOSNotificationOptions(
+      showNotification: false,
+    ),
+    foregroundTaskOptions: ForegroundTaskOptions(
+      eventAction: ForegroundTaskEventAction.repeat(5000),
+      autoRunOnBoot: false,
+      autoRunOnMyPackageReplaced: false,
+      allowWakeLock: true,
+      allowWifiLock: true,
+      allowAutoRestart: true,
+      stopWithTask: false,
+    ),
+  );
+  _serviceConfigured = true;
+}
+
+/// Starts the Android download service unless it is already running. Returns
+/// whether this call started it. Callable from any engine in the process.
+///
+/// Throws [DownloadServiceStartNotAllowed] when Android refuses a start from
+/// the background.
+Future<bool> ensureDownloadService() async {
+  if (!Platform.isAndroid) return false;
+  if (await FlutterForegroundTask.isRunningService) return false;
+  _configureDownloadService();
+  final result = await FlutterForegroundTask.startService(
+    serviceId: AndroidForegroundDownloadRuntime._summaryNotificationId,
+    serviceTypes: const [ForegroundServiceTypes.dataSync],
+    notificationTitle: 'Senpwai downloads',
+    notificationText: 'Preparing downloads...',
+    notificationIcon: const NotificationIcon(
+      metaDataName: 'com.senpwai.download_notification_icon',
+    ),
+    notificationProgress: const NotificationProgress(
+      max: 0,
+      progress: 0,
+      indeterminate: true,
+    ),
+    notificationButtons: const [
+      NotificationButton(
+        id: AndroidForegroundDownloadRuntime._actionPause,
+        text: 'Pause',
+      ),
+      NotificationButton(
+        id: AndroidForegroundDownloadRuntime._actionCancel,
+        text: 'Cancel',
+      ),
+    ],
+    notificationInitialRoute: downloadsNotificationRoute,
+    callback: startDownloadForegroundTask,
+  );
+  if (result case ServiceRequestFailure(:final error)) {
+    if (error case PlatformException(
+      code: 'ForegroundServiceStartNotAllowedException',
+      :final message,
+    )) {
+      throw DownloadServiceStartNotAllowed(message ?? 'Start not allowed.');
     }
+    throw StateError('Failed to start Android download service: $error');
   }
+  return true;
+}
 
-  String _nextRequestId() {
-    _requestCounter += 1;
-    return '${DateTime.now().microsecondsSinceEpoch}-$_requestCounter';
-  }
+/// The queue the download service last checkpointed, or null when none was
+/// saved. Only authoritative while the service is not running.
+Future<DownloadManagerState?> loadSavedDownloadState() async {
+  final queue = File(
+    path.join(AppPersistence.paths.stateDirectory.path, 'downloads.json'),
+  );
+  if (!await queue.exists()) return null;
+  return (await DownloadRepository(queue).load()).state;
 }
 
 @pragma('vm:entry-point')
@@ -473,9 +463,13 @@ class _DownloadForegroundTaskHandler extends TaskHandler {
   var _foregroundNotificationIsTerminal = false;
   var _foregroundServiceStopScheduled = false;
   Future<void> _stateHandling = Future.value();
+  ReceivePort? _commandPort;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
+    // Register first so clients that just started the service can queue
+    // commands; they wait for the runtime below.
+    _commandPort = DownloadServiceChannel.serve(_runCommand);
     DartPluginRegistrant.ensureInitialized();
     setupLogger(
       forwardDiagnosticLog: (text) => FlutterForegroundTask.sendDataToMain({
@@ -576,6 +570,7 @@ class _DownloadForegroundTaskHandler extends TaskHandler {
       },
     );
     try {
+      if (_commandPort case final port?) DownloadServiceChannel.close(port);
       _idleNotificationTimer?.cancel();
       await _stateSubscription?.cancel();
       await _updateStateSubscription?.cancel();
@@ -589,7 +584,10 @@ class _DownloadForegroundTaskHandler extends TaskHandler {
 
   @override
   void onReceiveData(Object data) {
-    unawaited(_handleCommand(_mapString(data)));
+    final message = _mapString(data);
+    if (_string(message['kind']) == 'httpRefreshed') {
+      _refreshBridge.receive(message);
+    }
   }
 
   @override
@@ -647,145 +645,125 @@ class _DownloadForegroundTaskHandler extends TaskHandler {
     await _handleDownloadState(runtime.currentState, force: true);
   }
 
-  Future<void> _handleCommand(Map<String, dynamic> message) async {
-    if (_string(message['kind']) == 'httpRefreshed') {
-      _refreshBridge.receive(message);
-      return;
-    }
-    if (_string(message['kind']) != 'command') return;
-    final requestId = _string(message['requestId']);
-    final type = _string(message['type']);
-    final payload = _map(message['payload']);
+  Future<Object?> _runCommand(
+    String type,
+    Map<Object?, Object?> payload,
+  ) async {
     final runtime = await _waitForRuntime();
     if (runtime == null) {
-      _sendResponse(requestId, error: 'Download runtime did not initialize.');
-      return;
+      throw StateError('Download runtime did not initialize.');
     }
-    try {
-      final Object? result;
-      switch (type) {
-        case 'checkpoint':
-          await runtime.checkpoint();
-          result = null;
-        case 'enqueueBatch':
-          final batch = DownloadRuntimeCodec.decodePreparedBatch(
-            _map(payload['batch']),
-          );
-          result = DownloadRuntimeCodec.encodeEnqueuedResult(
-            await runtime.enqueueBatch(batch),
-          );
-        case 'downloadUpdate':
-          await runtime.downloadUpdate(
-            AppRelease.fromJson(
-              Map<String, dynamic>.from(_map(payload['release'])),
-            ),
-            UpdateArtifact.fromJson(
-              Map<String, dynamic>.from(_map(payload['artifact'])),
-            ),
-          );
-          result = null;
-        case 'cancelUpdateDownload':
-          await runtime.cancelUpdateDownload();
-          result = null;
-        case 'pause':
-          await runtime.pause(_string(payload['id']));
-          await _sendAndRenderCurrentState(runtime);
-          result = null;
-        case 'resume':
-          await runtime.resume(_string(payload['id']));
-          await _sendAndRenderCurrentState(runtime);
-          result = null;
-        case 'cancel':
-          await runtime.cancel(_string(payload['id']));
-          await _sendAndRenderCurrentState(runtime);
-          result = null;
-        case 'pauseBatch':
-          await runtime.pauseBatch(_string(payload['batchId']));
-          await _sendAndRenderCurrentState(runtime);
-          result = null;
-        case 'resumeBatch':
-          await runtime.resumeBatch(_string(payload['batchId']));
-          await _sendAndRenderCurrentState(runtime);
-          result = null;
-        case 'cancelBatch':
-          await runtime.cancelBatch(_string(payload['batchId']));
-          await _sendAndRenderCurrentState(runtime);
-          result = null;
-        case 'reorder':
-          runtime.reorder(_int(payload['oldIndex']), _int(payload['newIndex']));
-          result = null;
-        case 'reorderBatch':
-          runtime.reorderBatch(
-            _int(payload['oldIndex']),
-            _int(payload['newIndex']),
-          );
-          result = null;
-        case 'reorderBatchItem':
-          runtime.reorderBatchItem(
-            _string(payload['batchId']),
-            _int(payload['oldIndex']),
-            _int(payload['newIndex']),
-          );
-          result = null;
-        case 'clearHistory':
-          runtime.clearHistory();
-          result = null;
-        case 'dismiss':
-          runtime.dismiss(_string(payload['id']));
-          result = null;
-        case 'seedMockDownloads':
-          runtime.seedMockDownloads();
-          result = null;
-        case 'updateHttpDownloadSettings':
-          runtime.updateHttpDownloadSettings(
-            maxBytesPerSecond: _int(payload['maxBytesPerSecond']),
-            maxActiveDownloads: _queueLimit(payload['maxActiveDownloads'], 2),
-            connectionsPerDownload: _connectionsPerDownload(
-              payload['connectionsPerDownload'],
-            ),
-            userAgent: _string(payload['userAgent']),
-          );
-          result = null;
-        case 'updateTorrentSettings':
-          runtime.updateTorrentSettings(
-            DownloadRuntimeCodec.decodeTorrentSettings(
-              _map(payload['settings']),
-            ),
-          );
-          result = null;
-        case 'updateNotificationSettings':
-          _notificationSettings = _decodeNotificationSettings(
-            _map(payload['settings']),
-          );
-          _baselineTerminalState(runtime.currentState);
-          await _updateForegroundNotification(
-            runtime.currentState,
-            force: true,
-          );
-          result = null;
-        case 'syncState':
-          _sendState(runtime.currentState);
-          FlutterForegroundTask.sendDataToMain({
-            'kind': 'updateState',
-            'state': runtime.currentUpdateState.toJson(),
-          });
-          _baselineTerminalState(runtime.currentState);
-          await _updateForegroundNotification(
-            runtime.currentState,
-            force: true,
-          );
-          result = null;
-        default:
-          throw UnsupportedError('Unknown download command: $type');
-      }
-      _sendResponse(requestId, result: result);
-    } on Object catch (error, stackTrace) {
-      _sendResponse(
-        requestId,
-        error:
-            '$error\n\n${stackTrace.toString().split('\n').take(8).join('\n')}',
-      );
+    final Object? result;
+    switch (type) {
+      case 'snapshot':
+        result = DownloadRuntimeCodec.encodeState(runtime.currentState);
+      case 'checkpoint':
+        await runtime.checkpoint();
+        result = null;
+      case 'enqueueBatch':
+        final batch = DownloadRuntimeCodec.decodePreparedBatch(
+          _map(payload['batch']),
+        );
+        result = DownloadRuntimeCodec.encodeEnqueuedResult(
+          await runtime.enqueueBatch(batch),
+        );
+      case 'downloadUpdate':
+        await runtime.downloadUpdate(
+          AppRelease.fromJson(
+            Map<String, dynamic>.from(_map(payload['release'])),
+          ),
+          UpdateArtifact.fromJson(
+            Map<String, dynamic>.from(_map(payload['artifact'])),
+          ),
+        );
+        result = null;
+      case 'cancelUpdateDownload':
+        await runtime.cancelUpdateDownload();
+        result = null;
+      case 'pause':
+        await runtime.pause(_string(payload['id']));
+        await _sendAndRenderCurrentState(runtime);
+        result = null;
+      case 'resume':
+        await runtime.resume(_string(payload['id']));
+        await _sendAndRenderCurrentState(runtime);
+        result = null;
+      case 'cancel':
+        await runtime.cancel(_string(payload['id']));
+        await _sendAndRenderCurrentState(runtime);
+        result = null;
+      case 'pauseBatch':
+        await runtime.pauseBatch(_string(payload['batchId']));
+        await _sendAndRenderCurrentState(runtime);
+        result = null;
+      case 'resumeBatch':
+        await runtime.resumeBatch(_string(payload['batchId']));
+        await _sendAndRenderCurrentState(runtime);
+        result = null;
+      case 'cancelBatch':
+        await runtime.cancelBatch(_string(payload['batchId']));
+        await _sendAndRenderCurrentState(runtime);
+        result = null;
+      case 'reorder':
+        runtime.reorder(_int(payload['oldIndex']), _int(payload['newIndex']));
+        result = null;
+      case 'reorderBatch':
+        runtime.reorderBatch(
+          _int(payload['oldIndex']),
+          _int(payload['newIndex']),
+        );
+        result = null;
+      case 'reorderBatchItem':
+        runtime.reorderBatchItem(
+          _string(payload['batchId']),
+          _int(payload['oldIndex']),
+          _int(payload['newIndex']),
+        );
+        result = null;
+      case 'clearHistory':
+        runtime.clearHistory();
+        result = null;
+      case 'dismiss':
+        runtime.dismiss(_string(payload['id']));
+        result = null;
+      case 'seedMockDownloads':
+        runtime.seedMockDownloads();
+        result = null;
+      case 'updateHttpDownloadSettings':
+        runtime.updateHttpDownloadSettings(
+          maxBytesPerSecond: _int(payload['maxBytesPerSecond']),
+          maxActiveDownloads: _queueLimit(payload['maxActiveDownloads'], 2),
+          connectionsPerDownload: _connectionsPerDownload(
+            payload['connectionsPerDownload'],
+          ),
+          userAgent: _string(payload['userAgent']),
+        );
+        result = null;
+      case 'updateTorrentSettings':
+        runtime.updateTorrentSettings(
+          DownloadRuntimeCodec.decodeTorrentSettings(_map(payload['settings'])),
+        );
+        result = null;
+      case 'updateNotificationSettings':
+        _notificationSettings = _decodeNotificationSettings(
+          _map(payload['settings']),
+        );
+        _baselineTerminalState(runtime.currentState);
+        await _updateForegroundNotification(runtime.currentState, force: true);
+        result = null;
+      case 'syncState':
+        _sendState(runtime.currentState);
+        FlutterForegroundTask.sendDataToMain({
+          'kind': 'updateState',
+          'state': runtime.currentUpdateState.toJson(),
+        });
+        _baselineTerminalState(runtime.currentState);
+        await _updateForegroundNotification(runtime.currentState, force: true);
+        result = null;
+      default:
+        throw UnsupportedError('Unknown download command: $type');
     }
+    return result;
   }
 
   Future<void> _sendAndRenderCurrentState(InProcessDownloadRuntime runtime) {
@@ -1203,16 +1181,6 @@ class _DownloadForegroundTaskHandler extends TaskHandler {
           'transport': 'android_foreground_task',
         },
       ),
-    });
-  }
-
-  void _sendResponse(String requestId, {Object? result, String? error}) {
-    if (requestId.isEmpty) return;
-    FlutterForegroundTask.sendDataToMain({
-      'kind': 'response',
-      'requestId': requestId,
-      'result': result,
-      'error': error,
     });
   }
 

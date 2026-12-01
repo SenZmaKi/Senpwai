@@ -7,6 +7,7 @@ enum TrackingEventLevel { info, warning, error }
 
 enum TrackingEventKind {
   queued,
+  deferred,
   reviewNeeded,
   warning,
   failed,

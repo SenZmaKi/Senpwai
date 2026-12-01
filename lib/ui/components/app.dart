@@ -10,7 +10,7 @@ import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/notifications/app_notification_service.dart';
 import 'package:senpwai/notifications/download_notification_bridge.dart';
 import 'package:senpwai/settings/settings.dart';
-import 'package:senpwai/tracking/models.dart';
+import 'package:senpwai/tracking/notifications.dart';
 import 'package:senpwai/tracking/notifier.dart';
 import 'package:senpwai/ui/shared/anilist.dart';
 import 'package:senpwai/ui/shared/app_error_diagnostics.dart';
@@ -242,13 +242,13 @@ class _AppRootState extends ConsumerState<_AppRoot> {
     ref.listen(
       TrackingNotifier.provider.select((tracking) => tracking.latestEvent),
       (_, event) {
-        if (event != null) _handleTrackingEvent(event);
+        if (event != null) unawaited(showTrackingNotification(event));
       },
     );
     final anilist = ref.watch(AnilistNotifier.provider);
     final currentPage = ref.watch(AppPageNotifier.provider);
     final usesBottomNavigation = !useVerticalNav(context);
-    ref.watch(TrackingScheduler.provider);
+    ref.watch(TrackingSchedulerNotifier.provider);
     AppErrorDiagnostics.currentPage = currentPage.name;
 
     return PopScope(
@@ -397,20 +397,5 @@ class _AppRootState extends ConsumerState<_AppRoot> {
           .prepareForExit();
       await DesktopTrayController.instance.quitApp();
     }
-  }
-
-  void _handleTrackingEvent(TrackingEvent event) {
-    unawaited(
-      AppNotificationService.instance.showUserEvent(
-        id: event.id.hashCode & 0x7fffffff,
-        title: event.title,
-        body: event.description,
-        level: switch (event.level) {
-          TrackingEventLevel.info => UserEventLevel.info,
-          TrackingEventLevel.warning => UserEventLevel.warning,
-          TrackingEventLevel.error => UserEventLevel.error,
-        },
-      ),
-    );
   }
 }

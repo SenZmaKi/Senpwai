@@ -30,7 +30,7 @@ void main() {
         genres: [],
         episode: 3,
       );
-      AppPersistence.trackedAnime = [
+      final tracked = [
         TrackedAnime(
           anilistId: 1,
           animeSnapshot: anime,
@@ -43,6 +43,8 @@ void main() {
           updatedAt: DateTime.utc(2026),
         ),
       ];
+      AppPersistence.trackedAnime = tracked;
+      await AppPersistence.trackingRepository.save(tracked);
       final provider = AnimeDownloadSessionNotifier.provider(anime);
       final container = ProviderContainer(
         overrides: [

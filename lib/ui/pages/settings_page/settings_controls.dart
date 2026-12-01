@@ -64,18 +64,23 @@ class SettingsDropdown<T> extends StatelessWidget {
 
 class AsyncSwitch extends StatelessWidget {
   final bool value;
-  final FutureOr<void> Function(bool value) onChanged;
+
+  /// Null disables the switch.
+  final FutureOr<void> Function(bool value)? onChanged;
 
   const AsyncSwitch({super.key, required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
+    final onChanged = this.onChanged;
     return Switch(
       value: value,
-      onChanged: (value) {
-        final result = onChanged(value);
-        if (result is Future<void>) unawaited(result);
-      },
+      onChanged: onChanged == null
+          ? null
+          : (value) {
+              final result = onChanged(value);
+              if (result is Future<void>) unawaited(result);
+            },
     );
   }
 }

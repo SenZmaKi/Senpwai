@@ -18,7 +18,10 @@ import '../support/support.dart';
 
 void main() {
   setUpAll(setupTestApp);
-  setUp(() => AppPersistence.trackedAnime = [_tracked()]);
+  setUp(() async {
+    AppPersistence.trackedAnime = [_tracked()];
+    await AppPersistence.trackingRepository.save([_tracked()]);
+  });
 
   test('concurrent edits merge and persist without losing fields', () async {
     final container = ProviderContainer();
@@ -198,9 +201,13 @@ class _Downloads extends DownloadManagerNotifier {
 
 class _FailingRepository extends TrackingRepository {
   bool fail = true;
+  List<TrackedAnime> _saved = [_tracked()];
   _FailingRepository() : super(file: File('unused'));
+  @override
+  Future<List<TrackedAnime>> load() async => _saved;
   @override
   Future<void> save(List<TrackedAnime> trackedAnime) async {
     if (fail) throw StateError('Disk unavailable');
+    _saved = trackedAnime;
   }
 }

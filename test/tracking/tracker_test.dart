@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:senpwai/anilist/enums.dart';
 import 'package:senpwai/anilist/models.dart';
+import 'package:senpwai/downloads/download_service_channel.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
@@ -217,6 +218,53 @@ void main() {
     );
     expect(result.trackedAnime.last.lastError, isNull);
     expect(result.events.single.kind, TrackingEventKind.failed);
+  });
+
+  test(
+    'announces episodes it cannot queue without recording an error',
+    () async {
+      final tracker = AnimeTracker(
+        now: () => checkedAt,
+        loadAnime: (_) async => _anime(episode: 4, episodes: 12),
+        resolveLastEpisode: (_, _) async => 2,
+        prepareBatch: (_, _, _, _, _, _) async => TrackingPreparedBatch(
+          batch: PreparedDownloadBatch(jobs: [_job()]),
+          source: const SourceId('example/other'),
+          downloadFolder: 'D:/Anime/Test',
+        ),
+      );
+
+      final result = await _check(
+        tracker,
+        [_tracked()],
+        enqueueBatch: (_) async =>
+            throw const DownloadServiceStartNotAllowed('background'),
+      );
+
+      final event = result.events.single;
+      expect(event.kind, TrackingEventKind.deferred);
+      expect(event.id, 'deferred-1');
+      expect(event.description, contains('episode 3'));
+      expect(result.queuedEpisodeCount, 0);
+      expect(result.trackedAnime.single.lastError, isNull);
+      expect(result.trackedAnime.single.lastCheckedAt, checkedAt);
+    },
+  );
+
+  test('skips titles whose sources are temporarily unreachable', () async {
+    final tracked = _tracked(lastError: 'old failure');
+    final tracker = AnimeTracker(
+      now: () => checkedAt,
+      loadAnime: (_) async => _anime(episode: 4, episodes: 12),
+      resolveLastEpisode: (_, _) async => 2,
+      prepareBatch: (_, _, _, _, _, _) async =>
+          throw const TrackingRetryLater('browser unavailable'),
+    );
+
+    final result = await _check(tracker, [tracked]);
+
+    expect(result.events, isEmpty);
+    expect(result.trackedAnime.single, same(tracked));
   });
 }
 

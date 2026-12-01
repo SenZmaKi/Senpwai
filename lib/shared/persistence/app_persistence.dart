@@ -41,6 +41,8 @@ class AppPersistence {
 
   AppPersistence._();
 
+  static bool get isInitialized => _paths != null;
+
   static AppPaths get paths {
     final resolved = _paths;
     if (resolved == null) {
@@ -111,7 +113,13 @@ class AppPersistence {
     _settings = value;
   }
 
-  static Future<void> initialize({Directory? rootDirectory}) async {
+  /// Everything the app needs to run, including in a background engine
+  /// with no UI. Without a [browserTransport], sources that need the
+  /// embedded browser fail with a retryable error.
+  static Future<void> initializeCore({
+    Directory? rootDirectory,
+    BrowserTransport? browserTransport,
+  }) async {
     if (_paths != null) return;
 
     final initializedPaths = rootDirectory == null
@@ -121,9 +129,6 @@ class AppPersistence {
       file: initializedPaths.settingsFile,
     );
     final loadedSettings = await settingsRepository.load();
-    final windowStateRepository = WindowStateRepository(
-      file: initializedPaths.windowStateFile,
-    );
     final trackingRepository = TrackingRepository(
       file: initializedPaths.trackedAnimeFile,
     );
@@ -154,7 +159,6 @@ class AppPersistence {
     _trackingRepository = trackingRepository;
     _trackedAnime = loadedTrackedAnime;
     _secureTokenStore = tokenStore;
-    _windowStateRepository = windowStateRepository;
 
     DownloadConfig.getInstance().updateMaxBytesPerSecond(
       settings.downloads.maxDownloadBytesPerSecond.toDouble(),
@@ -168,30 +172,41 @@ class AppPersistence {
       catalogue: settings.storage.catalogueCacheTtl,
       reference: settings.storage.referenceCacheTtl,
     );
-    AppImageCache.initialize(
-      initializedPaths,
-      maxSizeBytes: settings.storage.imageCacheMaxBytes,
-    );
     await GlobalDio.initialize(
       cookiesDirectory: initializedPaths.networkCookiesDirectory,
     );
-    BrowserTransportService.instance.updateIdleTimeout(
-      settings.sources.browserTransportIdleTimeout,
-    );
     sources = await SourceCatalog.load(initializedPaths.extensionsDirectory);
-    BrowserTransportService.instance.reconcileOrigins(sources.browserOrigins);
     ExtensionHost.instance = IsolateExtensionHost(
       config: ExtensionWorkerConfig(
         appDataRootPath: initializedPaths.rootDirectory.path,
         userAgent: netConfig.userAgent,
       ),
-      browserTransport: BrowserTransportService.instance,
+      browserTransport: browserTransport,
       onOffline: (error) =>
           GlobalDio.connectivityInterceptor?.reportOfflineNetworkError(error),
       onSourceUnreachable: reportUnreachableExtension,
       readSettings: () async =>
           ExtensionWorkerSettings.from(AppPersistence.settings),
     );
+  }
+
+  /// [initializeCore] plus what only the UI engine uses.
+  static Future<void> initialize({Directory? rootDirectory}) async {
+    if (_windowStateRepository != null) return;
+    final browserTransport = BrowserTransportService.instance;
+    await initializeCore(
+      rootDirectory: rootDirectory,
+      browserTransport: browserTransport,
+    );
+    _windowStateRepository = WindowStateRepository(file: paths.windowStateFile);
+    AppImageCache.initialize(
+      paths,
+      maxSizeBytes: settings.storage.imageCacheMaxBytes,
+    );
+    browserTransport.updateIdleTimeout(
+      settings.sources.browserTransportIdleTimeout,
+    );
+    browserTransport.reconcileOrigins(sources.browserOrigins);
   }
 
   /// Rereads the installed extensions and restarts the worker that runs

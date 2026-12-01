@@ -4,6 +4,7 @@ import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/ui/components/source_icon.dart';
 import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/settings/settings.dart';
+import 'package:senpwai/downloads/background_downloads_permission.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/tracking/notifier.dart';
 import 'package:senpwai/ui/pages/settings_page/about_settings_section.dart';
@@ -14,6 +15,7 @@ import 'package:senpwai/ui/pages/settings_page/settings_search.dart';
 import 'package:senpwai/ui/pages/settings_page/source_settings_section.dart';
 import 'package:senpwai/ui/pages/settings_page/storage_settings_section.dart';
 import 'package:senpwai/ui/pages/settings_page/torrent_settings_section.dart';
+import 'package:senpwai/ui/pages/settings_page/background_downloads_tile.dart';
 import 'package:senpwai/ui/pages/settings_page/tracking_settings_section.dart';
 import 'package:senpwai/ui/shared/theme/theme.dart';
 import 'package:senpwai/ui/shared/window_manager.dart';
@@ -198,6 +200,8 @@ class SettingsSearchResults extends ConsumerWidget {
       'AniList Account profile username log in log out connected',
       'Tracked Anime Auto-Downloader monitors releases downloads new episodes',
       'Check interval Check now No tracked anime',
+      if (BackgroundDownloadsPermission.applies)
+        ...BackgroundDownloadsTile.searchTerms,
       for (final tracked in tracking.trackedAnime) ...[
         tracked.animeSnapshot.title.display,
         tracked.downloadFolder,

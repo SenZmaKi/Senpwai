@@ -84,6 +84,7 @@ dependencies:
     flutter_svg: ^2.0.17
     package_info_plus: ^8.3.1
     pub_semver: ^2.2.0
+    workmanager: ^0.10.10
 
 dev_dependencies:
     flutter_test:
