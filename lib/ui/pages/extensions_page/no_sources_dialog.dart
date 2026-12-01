@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:senpwai/ui/components/discord_community_callout.dart';
+import 'package:senpwai/ui/components/community_help.dart';
 import 'package:senpwai/ui/pages/extensions_page/extensions_page.dart';
 
 /// Shown when someone tries to download before installing any source:
@@ -74,7 +74,7 @@ class _NoSourcesDialog extends StatelessWidget {
                 last: true,
               ),
               const SizedBox(height: 16),
-              const DiscordCommunityCallout(),
+              const CommunityHelpCallout(),
             ],
           ),
         ),

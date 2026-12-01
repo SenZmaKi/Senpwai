@@ -24,7 +24,6 @@ class AboutSettingsSection extends ConsumerWidget {
 
   static const _websiteUrl = 'https://senpwai.com';
   static const _githubUrl = 'https://github.com/SenZmaKi/Senpwai';
-  static const _redditUrl = 'https://reddit.com/r/Senpwai';
   static const _githubSponsorsUrl = 'https://github.com/sponsors/SenZmaKi';
   Future<void> _openUrl(String url) => openExternalUrl(url);
 
@@ -173,11 +172,11 @@ class AboutSettingsSection extends ConsumerWidget {
                 fit: BoxFit.contain,
               ),
               title: 'Reddit',
-              subtitle: 'r/Senpwai ($_redditUrl)',
+              subtitle: 'r/Senpwai ($subredditUrl)',
               keywords: 'reddit subreddit community discussion forum',
               searchQuery: sq,
               trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-              onTap: () => _openUrl(_redditUrl),
+              onTap: () => _openUrl(subredditUrl),
             ),
           ],
         ),

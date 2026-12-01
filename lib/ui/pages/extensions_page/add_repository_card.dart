@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:senpwai/extensions/extension_repositories.dart';
 import 'package:senpwai/extensions/extensions_notifier.dart';
-import 'package:senpwai/ui/components/discord_community_callout.dart';
+import 'package:senpwai/ui/components/community_help.dart';
 import 'package:senpwai/ui/pages/extensions_page/install_all_toast.dart';
 import 'package:senpwai/ui/pages/extensions_page/repository_kind.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
@@ -221,7 +221,7 @@ class _AddRepositoryCardState extends ConsumerState<AddRepositoryCard> {
             ],
           ),
         ),
-        const DiscordCommunityLink(),
+        const CommunityHelpLink(),
       ],
     );
   }
