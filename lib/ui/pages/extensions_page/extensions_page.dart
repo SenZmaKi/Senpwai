@@ -27,7 +27,11 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(ref.read(ExtensionsNotifier.provider.notifier).refresh());
+    // Refreshing changes provider state, which isn't allowed mid-build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(ExtensionsNotifier.provider.notifier).refresh());
+    });
   }
 
   @override
