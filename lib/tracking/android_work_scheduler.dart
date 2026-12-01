@@ -8,23 +8,9 @@ import 'package:workmanager/workmanager.dart';
 class WorkManagerTrackingScheduler implements TrackingScheduler {
   static const _uniqueName = 'senpwai.tracking';
 
-  /// Debug builds only. WorkManager ignores forced runs of periodic work that
-  /// isn't due, so launching with this route schedules a one-off job instead:
-  /// `adb shell am start -n com.senpwai.app/.MainActivity --es route
-  /// /debug/tracker-job`. Kill the app before it fires to run it headless.
-  static const debugJobRoute = '/debug/tracker-job';
-  static const _debugJobDelay = Duration(seconds: 20);
-
   /// Registers the background entry point. Call once at startup.
   static Future<void> initialize() =>
       Workmanager().initialize(trackingWorkerMain);
-
-  static Future<void> scheduleDebugJob() => Workmanager().registerOneOffTask(
-    '$_uniqueName.debug',
-    '$_uniqueName.debug',
-    initialDelay: _debugJobDelay,
-    existingWorkPolicy: ExistingWorkPolicy.replace,
-  );
 
   @override
   Future<void> configure(int intervalHours) async {

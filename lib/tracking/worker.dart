@@ -38,16 +38,9 @@ Future<bool> _runTrackingWork() async {
         fileName: 'tracking-worker.log',
       );
     }
-    _log.info('Tracker job started');
-    if (await TrackingCoordinator.runInUi(timeout: _uiRunTimeout)) {
-      _log.info('Tracker job handed its check to the UI');
-      return true;
-    }
+    if (await TrackingCoordinator.runInUi(timeout: _uiRunTimeout)) return true;
     final claim = await TrackingCoordinator.claimHeadless();
-    if (claim == null) {
-      _log.info('Tracker job skipped: another background check is running');
-      return true;
-    }
+    if (claim == null) return true;
     try {
       await _checkHeadless();
     } finally {

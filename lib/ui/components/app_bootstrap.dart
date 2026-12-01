@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:senpwai/notifications/app_notification_service.dart';
 import 'package:senpwai/shared/error_report.dart';
@@ -28,14 +27,7 @@ Future<void> initApp() async {
   await AppNotificationService.instance.configurePresentation(
     navigatorKey: App.navigatorKey,
   );
-  if (Platform.isAndroid) {
-    await WorkManagerTrackingScheduler.initialize();
-    if (kDebugMode &&
-        PlatformDispatcher.instance.defaultRouteName ==
-            WorkManagerTrackingScheduler.debugJobRoute) {
-      await WorkManagerTrackingScheduler.scheduleDebugJob();
-    }
-  }
+  if (Platform.isAndroid) await WorkManagerTrackingScheduler.initialize();
   _initNetworkErrorHandling();
   await LaunchAtStartupManager.getInstance().init(
     AppPersistence.settings.window.launchAtStartup,

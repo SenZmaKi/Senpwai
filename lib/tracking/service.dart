@@ -284,16 +284,16 @@ class TrackingService {
         lastCheckStartedAt: startedAt,
         lastCheckCompletedAt: DateTime.now(),
       );
-      _log.infoWithMetadata(
-        'Tracker check finished',
-        metadata: {
-          'checkedCount': result.checkedCount,
-          'queuedBatchCount': result.queuedBatchCount,
-          'queuedEpisodeCount': result.queuedEpisodeCount,
-          'events': [for (final event in result.events) event.kind.name],
-          'discarded': discardResult,
-        },
-      );
+      if (result.queuedEpisodeCount > 0) {
+        _log.infoWithMetadata(
+          'Tracker queued new episodes',
+          metadata: {
+            'checkedCount': result.checkedCount,
+            'queuedBatchCount': result.queuedBatchCount,
+            'queuedEpisodeCount': result.queuedEpisodeCount,
+          },
+        );
+      }
       if (!discardResult) {
         for (final event in result.events) {
           _emitEvent(event);

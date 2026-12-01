@@ -66,10 +66,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
       state = next;
     });
     final port = TrackingCoordinator.serveUi(
-      run: () {
-        _log.info('Running tracker check for a background job');
-        return checkNow();
-      },
+      run: checkNow,
       changed: service.reload,
     );
     ref.onDispose(() {
