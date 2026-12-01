@@ -74,17 +74,12 @@ irreversible for collaborators.
 
 ## 3. Screenshots
 
-The website and README screenshots in `website/src/assets/screenshots/` were
-captured with the old built-in sources, and some show site names. On desktop,
-the download page shows source names on queue items and the settings page
-shows the old sources subtitle; the mobile download and settings captures
-likely match. Retake them all with neutral data:
-
-- a fixture or example extension whose name is not a real site
-- generic queue items
-- the new "Extensions, priority & torrent filters" settings subtitle
-
-Then update any marketing copy that refers to them.
+Done. The desktop and mobile download, preview and settings captures in
+`website/src/assets/screenshots/` were retaken with a neutral "Example"
+source, generic queue items and the new "Extensions, priority & torrent
+filters" subtitle. Home, search and the remaining theme captures never showed
+a source. Retake any new capture the same way: no real site names or logos,
+and no local usernames in paths.
 
 ## 4. Separation of identities
 
