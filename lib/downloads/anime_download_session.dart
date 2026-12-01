@@ -269,11 +269,17 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
     Future.microtask(_initialize);
     // The folder scan refines these, but file names never wait on the disk.
     final fileIdentity = DownloadTargetPlanner.fileIdentityFor(_anime);
+    // A source disabled since it was saved would flash until resolution
+    // replaces it.
+    final trackedSource = tracked?.preferredSource;
     return AnimeDownloadSessionState(
       anime: _anime,
       resolvedFileTitle: fileIdentity.fileTitle,
       resolvedFileSeasonNumber: fileIdentity.seasonNumber,
-      selectedSource: tracked?.preferredSource,
+      selectedSource:
+          trackedSource != null && settings.sources.isEnabled(trackedSource)
+          ? trackedSource
+          : null,
       sourceSelectedByUser: tracked?.sourceSelectedByUser ?? false,
       downloadFolder: tracked?.downloadFolder,
       downloadFolderSelectedByUser: tracked != null,
