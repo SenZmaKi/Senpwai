@@ -25,6 +25,7 @@ Object transferableError(Object error) => switch (error) {
     stackTrace: error.stackTrace == null
         ? null
         : StackTrace.fromString('${error.stackTrace}'),
+    retryable: error.retryable,
   ),
   _ => error,
 };

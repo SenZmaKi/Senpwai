@@ -112,11 +112,16 @@ class DownloadUserError implements Exception {
   final Object? cause;
   final StackTrace? stackTrace;
 
+  /// The connection or the source's servers failed, so the same request may
+  /// succeed later.
+  final bool retryable;
+
   const DownloadUserError({
     required this.title,
     required this.description,
     this.cause,
     this.stackTrace,
+    this.retryable = false,
   });
 
   String? get copyPayload {
