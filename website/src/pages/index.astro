@@ -4,6 +4,8 @@ import InteractiveShowcase from '../components/InteractiveShowcase.astro';
 import ThemeWheelSection from '../components/ThemeWheelSection.astro';
 import WhatSenpwaiDoes from '../components/WhatSenpwaiDoes.astro';
 import ClosingSection from '../components/ClosingSection.astro';
+import { version } from '../lib/app-version';
+import { softwareApplication } from '../lib/structured-data';
 import { ArrowRight, Download, Ban, Code2, Gift } from 'lucide-astro';
 import { Image } from 'astro:assets';
 import desktopHome from '../assets/screenshots/desktop/home.webp';
@@ -13,28 +15,7 @@ const base = import.meta.env.BASE_URL.endsWith('/')
   : `${import.meta.env.BASE_URL}/`;
 ---
 
-<Layout
-  structuredData={{
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'Senpwai',
-    applicationCategory: 'MultimediaApplication',
-    operatingSystem: 'Windows, macOS, Linux, Android',
-    isAccessibleForFree: true,
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
-    },
-    downloadUrl: 'https://github.com/SenZmaKi/Senpwai/releases',
-    codeRepository: 'https://github.com/SenZmaKi/Senpwai',
-    sameAs: [
-      'https://github.com/SenZmaKi/Senpwai',
-      'https://discord.gg/invite/e9UxkuyDX2',
-      'https://www.reddit.com/r/Senpwai',
-    ],
-  }}
->
+<Layout structuredData={[softwareApplication(version)]}>
   <section class="hero shell">
     <div class="hero-copy">
       <p class="eyebrow">Senpwai</p>

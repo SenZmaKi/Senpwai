@@ -14,10 +14,8 @@ import gatekeeperBlocked from '../assets/mac-gatekeeper-bypass/1.png';
 import gatekeeperSettings from '../assets/mac-gatekeeper-bypass/2.png';
 import gatekeeperConfirm from '../assets/mac-gatekeeper-bypass/3.png';
 import gatekeeperAuthorize from '../assets/mac-gatekeeper-bypass/4.png';
-import pubspec from '../../../pubspec.yaml?raw';
-
-const version = pubspec.match(/^version:\s*([^+\s]+)/m)?.[1];
-if (!version) throw new Error('pubspec.yaml is missing an app version');
+import { version } from '../lib/app-version';
+import { breadcrumb, softwareApplication } from '../lib/structured-data';
 const releaseBase = `https://github.com/SenZmaKi/Senpwai/releases/download/v${version}`;
 
 const windowsSvg = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.449L9.75 2.1v9.451H0m10.95-9.6L24 0v11.4H10.95M0 12.6h9.75v9.451L0 20.699M10.95 12.6H24V24l-13.05-1.8"/></svg>`;
@@ -78,7 +76,11 @@ const downloadCards = [
 ];
 ---
 
-<Layout title="Download Senpwai | Desktop & Mobile" description="Download Senpwai for Windows, macOS, Linux, and Android. Free, open source batch anime downloader.">
+<Layout
+  title="Download Senpwai | Desktop & Mobile"
+  description="Download Senpwai for Windows, macOS, Linux, and Android. Free, open source batch anime downloader."
+  structuredData={[softwareApplication(version), breadcrumb('Download', '/download')]}
+>
   <section class="download-section shell">
     <div class="section-intro">
       <p class="eyebrow"><Download size={14} class="inline-icon" /> Downloads</p>

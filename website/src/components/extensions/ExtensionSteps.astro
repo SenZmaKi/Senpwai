@@ -1,0 +1,117 @@
+---
+import { Download, FolderPlus, PackagePlus } from 'lucide-astro';
+
+const steps = [
+  {
+    icon: FolderPlus,
+    title: 'Add a repository',
+    body: 'Paste a GitHub owner/repo or an index URL in Manage Extensions.',
+  },
+  {
+    icon: PackagePlus,
+    title: 'Install extensions',
+    body: 'Pick the extensions you want. They update separately from the app.',
+  },
+  {
+    icon: Download,
+    title: 'Download as usual',
+    body: 'Senpwai picks from your enabled sources, in the order you rank them.',
+  },
+];
+---
+
+<ol class="steps" aria-label="How to install Senpwai extensions">
+  {steps.map(({ icon: Icon, title, body }, index) => (
+    <li class="step" style={`animation-delay: ${0.25 + index * 0.08}s`}>
+      <div class="step-head">
+        <span class="step-index">{String(index + 1).padStart(2, '0')}</span>
+        <Icon size={18} class="step-icon" aria-hidden="true" />
+      </div>
+      <h2>{title}</h2>
+      <p>{body}</p>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+  }
+
+  .step {
+    position: relative;
+    padding: 1.35rem;
+    border-radius: 0.9rem;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(18, 18, 23, 0.55);
+    animation: rise 0.6s ease both;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .step:hover {
+    border-color: rgba(240, 68, 68, 0.35);
+    transform: translateY(-2px);
+  }
+
+  .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 2.05rem;
+    right: -1rem;
+    width: 1rem;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255, 82, 82, 0.6), transparent);
+  }
+
+  .step-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .step-index {
+    color: #ff5252;
+    font: 700 0.78rem 'JetBrains Mono', monospace;
+    letter-spacing: 0.08em;
+  }
+
+  .step :global(.step-icon) {
+    color: #8e8c94;
+  }
+
+  .step h2 {
+    margin: 0 0 0.4rem;
+    color: #f4f1eb;
+    font: 700 1.12rem 'Outfit', sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  .step p {
+    margin: 0;
+    color: #aaa8af;
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (max-width: 760px) {
+    .steps {
+      grid-template-columns: 1fr;
+    }
+
+    .step:not(:last-child)::after {
+      display: none;
+    }
+  }
+</style>

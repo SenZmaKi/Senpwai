@@ -1,0 +1,146 @@
+---
+import Layout from '../layouts/Layout.astro';
+import CommunityLinks from '../components/CommunityLinks.astro';
+import ExtensionsHero from '../components/extensions/ExtensionsHero.astro';
+import ExtensionSteps from '../components/extensions/ExtensionSteps.astro';
+import ExtensionFaq from '../components/extensions/ExtensionFaq.astro';
+import { ArrowUpRight, Code2, LifeBuoy } from 'lucide-astro';
+import { breadcrumb, faqPage } from '../lib/structured-data';
+
+const templateUrl = 'https://github.com/SenZmaKi/senpwai-extension-template';
+
+const faqs = [
+  {
+    question: 'Where can I get Senpwai extensions?',
+    answer:
+      "Senpwai extensions are published by independent maintainers in their own extension repositories, not by Senpwai. Once you have a repository's GitHub owner/repo or URL, add it in Manage Extensions to browse and install its extensions. For help adding a repository or installing extensions, ask on Discord or r/Senpwai.",
+  },
+  {
+    question: 'What are Senpwai extensions?',
+    answer:
+      'Senpwai ships with no built-in sources. Extensions are small sandboxed JavaScript add-ons that add sources to the app, and you install them from extension repositories you choose. Each extension can only reach the hosts it declares.',
+  },
+  {
+    question: 'How do I install Senpwai extensions?',
+    answer:
+      'Open Settings → Sources & Search → Manage Extensions, add a repository by its GitHub owner/repo or by URL, then install the extensions you want from it. Installed extensions update separately from the app.',
+  },
+  {
+    question: 'Is there an official Senpwai extension repository?',
+    answer:
+      'No. Senpwai does not maintain, recommend or endorse any extension or repository. Extensions run code inside the app, so only add repositories from people you trust.',
+  },
+  {
+    question: 'An extension stopped working. Where do I report it?',
+    answer:
+      "Problems with a specific source belong with that extension's maintainers. For problems with the app itself, such as installing, updating or managing extensions, ask on Discord or Reddit, or open an issue on GitHub.",
+  },
+  {
+    question: 'How do I write a Senpwai extension?',
+    answer:
+      'Start from the extension template on GitHub. It includes example extensions, the extension API reference and a test harness.',
+  },
+];
+---
+
+<Layout
+  title="Senpwai Extensions | Where to Get, Install & Help"
+  description="Where to get Senpwai extensions, how to add an extension repository and install extensions, and where to get help on Discord and Reddit."
+  structuredData={[faqPage(faqs), breadcrumb('Extensions', '/extensions')]}
+>
+  <div class="extensions-page shell">
+    <ExtensionsHero />
+    <ExtensionSteps />
+
+    <aside class="help-band" aria-labelledby="help-heading">
+      <LifeBuoy size={28} class="help-icon" aria-hidden="true" />
+      <div>
+        <h2 id="help-heading">Need help with extensions?</h2>
+        <p>Stuck adding a repository or installing an extension? Ask the community on Discord or r/Senpwai.</p>
+      </div>
+      <CommunityLinks github={false} />
+    </aside>
+
+    <ExtensionFaq faqs={faqs} />
+
+    <aside class="dev-card" aria-labelledby="dev-heading">
+      <Code2 size={22} class="dev-icon" aria-hidden="true" />
+      <div>
+        <h2 id="dev-heading">Build your own extension</h2>
+        <p>Extensions are JavaScript. The template ships with example extensions, the API reference and a test harness.</p>
+      </div>
+      <a href={templateUrl} target="_blank" rel="noopener noreferrer" class="secondary-button">
+        Extension template <ArrowUpRight size={16} aria-hidden="true" />
+      </a>
+    </aside>
+  </div>
+</Layout>
+
+<style>
+  .extensions-page {
+    display: grid;
+    gap: clamp(3rem, 6vw, 4.5rem);
+    padding-block: clamp(4rem, 8vw, 7rem);
+  }
+
+  .help-band,
+  .dev-card {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1.5rem;
+    align-items: center;
+    border-radius: 1.25rem;
+  }
+
+  .help-band {
+    padding: clamp(1.5rem, 3.5vw, 2.4rem);
+    border: 1px solid rgba(255, 82, 82, 0.28);
+    background:
+      radial-gradient(circle at 0% 0%, rgba(240, 68, 68, 0.2), transparent 22rem),
+      linear-gradient(135deg, rgba(23, 23, 28, 0.9), rgba(12, 12, 16, 0.96));
+  }
+
+  .help-band :global(.community-links) {
+    min-width: 230px;
+  }
+
+  .dev-card {
+    padding: clamp(1.3rem, 3vw, 1.8rem);
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    background: rgba(18, 18, 23, 0.45);
+  }
+
+  h2 {
+    margin: 0 0 0.35rem;
+    color: #ffffff;
+    font: 700 clamp(1.2rem, 2.2vw, 1.6rem) 'Outfit', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .dev-card h2 {
+    font-size: clamp(1.1rem, 1.8vw, 1.3rem);
+  }
+
+  aside p {
+    max-width: 34rem;
+    margin: 0;
+    color: #aaa8af;
+    line-height: 1.6;
+  }
+
+  .help-band :global(.help-icon) {
+    color: #ff5252;
+  }
+
+  .dev-card :global(.dev-icon) {
+    color: #ffcf54;
+  }
+
+  @media (max-width: 760px) {
+    .help-band,
+    .dev-card {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+  }
+</style>

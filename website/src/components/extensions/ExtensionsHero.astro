@@ -1,0 +1,163 @@
+---
+import { ChevronRight, Puzzle, Plus, Settings } from 'lucide-astro';
+---
+
+<section class="ext-hero">
+  <div class="hero-copy">
+    <p class="eyebrow"><Puzzle size={14} aria-hidden="true" /> Extensions</p>
+    <h1 class="display">Senpwai <span>Extensions</span></h1>
+    <p class="lede">Every source in Senpwai comes from an extension you install. Here's where to get extensions, how to install them, and where to go when you're stuck.</p>
+  </div>
+
+  <figure class="path-card" aria-label="Where to add an extension repository in Senpwai">
+    <div class="path-crumbs">
+      <Settings size={14} aria-hidden="true" />
+      <span>Settings</span>
+      <ChevronRight size={13} aria-hidden="true" />
+      <span>Sources &amp; Search</span>
+      <ChevronRight size={13} aria-hidden="true" />
+      <strong>Manage Extensions</strong>
+    </div>
+    <div class="path-field" aria-hidden="true">
+      <span class="field-label">Add repository</span>
+      <div class="field-row">
+        <span class="field-input">owner/repo<i class="caret"></i></span>
+        <span class="field-add"><Plus size={15} /> Add</span>
+      </div>
+      <span class="field-hint">GitHub owner/repo or an index URL</span>
+    </div>
+    <figcaption>Add a repository, then install the extensions you want from it.</figcaption>
+  </figure>
+</section>
+
+<style>
+  .ext-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+  }
+
+  .hero-copy > * {
+    animation: rise 0.6s ease both;
+  }
+
+  .hero-copy h1 {
+    margin: 1rem 0;
+    font-size: clamp(3rem, 7vw, 6rem);
+    line-height: 0.9;
+    animation-delay: 0.06s;
+  }
+
+  .hero-copy h1 span {
+    display: block;
+    color: #ff5252;
+  }
+
+  .hero-copy .lede {
+    max-width: 36rem;
+    margin: 0;
+    animation-delay: 0.12s;
+  }
+
+  .path-card {
+    margin: 0;
+    padding: 1.4rem;
+    border-radius: 1.1rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(160deg, rgba(26, 26, 33, 0.92), rgba(12, 12, 16, 0.96));
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    animation: rise 0.7s 0.18s ease both;
+  }
+
+  .path-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding-bottom: 1.1rem;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+    color: #8e8c94;
+    font: 500 0.74rem 'JetBrains Mono', monospace;
+  }
+
+  .path-crumbs strong {
+    color: #f4f1eb;
+  }
+
+  .path-field {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: 1.2rem;
+  }
+
+  .field-label {
+    color: #d0cfd3;
+    font: 700 0.85rem 'Outfit', sans-serif;
+  }
+
+  .field-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .field-input {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 0.7rem 0.85rem;
+    border-radius: 0.6rem;
+    border: 1px solid rgba(255, 82, 82, 0.45);
+    background: rgba(10, 10, 13, 0.8);
+    color: #77757d;
+    font: 500 0.82rem 'JetBrains Mono', monospace;
+    box-shadow: 0 0 0 3px rgba(240, 68, 68, 0.12);
+  }
+
+  .caret {
+    width: 1px;
+    height: 1em;
+    margin-left: 2px;
+    background: #ff5252;
+    animation: blink 1.1s steps(1) infinite;
+  }
+
+  .field-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0 0.95rem;
+    border-radius: 0.6rem;
+    background: #f04444;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+
+  .field-hint {
+    color: #77757d;
+    font-size: 0.78rem;
+  }
+
+  .path-card figcaption {
+    margin-top: 1.2rem;
+    color: #aaa8af;
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  @media (max-width: 860px) {
+    .ext-hero {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

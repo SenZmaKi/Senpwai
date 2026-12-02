@@ -8,7 +8,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 function pageName(path: string) {
   const relative = path.slice(base.length).replace(/\/$/, '') || '/';
-  return ({ '/': 'home', '/download': 'downloads', '/legal': 'legal' } as Record<string, string>)[relative] ?? relative;
+  return ({ '/': 'home', '/download': 'downloads', '/legal': 'legal', '/extensions': 'extensions' } as Record<string, string>)[relative] ?? relative;
 }
 
 function track(name: string, data: EventData) {

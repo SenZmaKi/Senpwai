@@ -2,18 +2,21 @@
 import '../styles/global.css';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import { siteNodes } from '../lib/structured-data';
 
 interface Props {
   title?: string;
   description?: string;
-  structuredData?: Record<string, unknown>;
+  structuredData?: Record<string, unknown>[];
 }
 
 const {
   title = 'Senpwai | Anime Downloader',
   description = 'An open-source, cross-platform app for tracking anime and batch downloading episodes from the sources you install.',
-  structuredData,
+  structuredData = [],
 } = Astro.props;
+
+const graph = { '@context': 'https://schema.org', '@graph': [...siteNodes, ...structuredData] };
 
 const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
 const base = import.meta.env.BASE_URL.endsWith('/')
@@ -60,7 +63,7 @@ const socialImageUrl = Astro.site
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialImageUrl} />
     <meta name="twitter:image:alt" content="Senpwai application icon" />
-    {structuredData && <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(graph)} />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>

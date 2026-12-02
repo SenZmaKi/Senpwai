@@ -1,10 +1,12 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { breadcrumb } from '../lib/structured-data';
 ---
 
 <Layout
   title="Legal Notice | Senpwai"
   description="Legal and content notice for Senpwai, the open-source anime downloader."
+  structuredData={[breadcrumb('Legal Notice', '/legal')]}
 >
   <section class="legal-page shell">
     <p class="eyebrow">Legal notice</p>

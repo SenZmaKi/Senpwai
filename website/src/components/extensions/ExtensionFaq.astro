@@ -1,0 +1,102 @@
+---
+import { ChevronDown } from 'lucide-astro';
+
+interface Props {
+  faqs: { question: string; answer: string }[];
+}
+
+const { faqs } = Astro.props;
+---
+
+<section class="faq" aria-labelledby="faq-heading">
+  <p class="rule-label" id="faq-heading">Frequently asked</p>
+  <div class="faq-list">
+    {faqs.map(({ question, answer }, index) => (
+      <details open={index === 0}>
+        <summary>
+          <span class="faq-index">{String(index + 1).padStart(2, '0')}</span>
+          <h2>{question}</h2>
+          <ChevronDown size={18} class="faq-chevron" aria-hidden="true" />
+        </summary>
+        <p>{answer}</p>
+      </details>
+    ))}
+  </div>
+</section>
+
+<style>
+  .faq-list {
+    margin-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  details {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  summary {
+    display: grid;
+    grid-template-columns: 2.2rem 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.3rem 0.25rem;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-index {
+    color: #66646c;
+    font: 700 0.75rem 'JetBrains Mono', monospace;
+    transition: color 0.2s ease;
+  }
+
+  summary h2 {
+    margin: 0;
+    color: #d0cfd3;
+    font: 700 clamp(1.05rem, 1.8vw, 1.3rem) 'Outfit', sans-serif;
+    letter-spacing: -0.015em;
+    transition: color 0.2s ease;
+  }
+
+  summary :global(.faq-chevron) {
+    color: #66646c;
+    transition: transform 0.25s ease, color 0.2s ease;
+  }
+
+  summary:hover h2,
+  details[open] summary h2 {
+    color: #ffffff;
+  }
+
+  summary:hover .faq-index,
+  details[open] .faq-index,
+  details[open] summary :global(.faq-chevron) {
+    color: #ff5252;
+  }
+
+  details[open] summary :global(.faq-chevron) {
+    transform: rotate(180deg);
+  }
+
+  details p {
+    max-width: 44rem;
+    margin: 0;
+    padding: 0 0.25rem 1.5rem 3.2rem;
+    color: #aaa8af;
+    line-height: 1.75;
+  }
+
+  @media (max-width: 560px) {
+    summary {
+      grid-template-columns: 1.8rem 1fr auto;
+    }
+
+    details p {
+      padding-left: 2.8rem;
+    }
+  }
+</style>
