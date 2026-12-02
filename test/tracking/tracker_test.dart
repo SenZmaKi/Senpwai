@@ -197,6 +197,53 @@ void main() {
     expect(result.queuedEpisodeCount, 1);
   });
 
+  group('a temporarily unreachable source', () {
+    const browser = SourceId('example/browser');
+    const torrents = SourceId('example/torrents');
+    const matches = ResolvedSourceMatches({
+      browser: SourceMatchState.failed('Needs a browser', retryable: true),
+      torrents: SourceMatchState.matched(true),
+    });
+
+    Future<TrackingCheckResult> checkWith(
+      List<SourceId> priority, {
+      bool locked = false,
+    }) {
+      final tracker = AnimeTracker(
+        now: () => checkedAt,
+        loadAnime: (_) async => _anime(episode: 3, episodes: 12),
+        resolveLastEpisode: (_, _) async => 1,
+        loadFillers: (_, _) async => const {},
+        extensionHost: _RecordingExtensions(matches: matches),
+      );
+      final tracked = locked
+          ? _tracked().copyWith(
+              preferredSource: torrents,
+              sourceSelectedByUser: true,
+            )
+          : _tracked();
+      return _check(tracker, [
+        tracked,
+      ], settings: AppSettings(sources: SourcePreferences(priority: priority)));
+    }
+
+    test('does not hold up a locked source that matched', () async {
+      final result = await checkWith([browser, torrents], locked: true);
+      expect(result.queuedEpisodeCount, 1);
+    });
+
+    test('does not hold up auto selection when it ranks lower', () async {
+      final result = await checkWith([torrents, browser]);
+      expect(result.queuedEpisodeCount, 1);
+    });
+
+    test('defers auto selection when it ranks higher', () async {
+      final result = await checkWith([browser, torrents]);
+      expect(result.queuedEpisodeCount, 0);
+      expect(result.events, isEmpty);
+    });
+  });
+
   test('isolates one title failure and continues checking the rest', () async {
     final tracker = AnimeTracker(
       now: () => checkedAt,
@@ -328,9 +375,17 @@ PreparedHttpDownloadJob _job() => const PreparedHttpDownloadJob(
 );
 
 class _RecordingExtensions extends Fake implements ExtensionHost {
+  final ResolvedSourceMatches matches;
   int? resolvedAnimeId;
   SourcePreferences? resolvedPreferences;
   DownloadRequest? plannedRequest;
+
+  _RecordingExtensions({
+    this.matches = const ResolvedSourceMatches({
+      SourceId('example/episodes'): SourceMatchState.failed('No match'),
+      SourceId('example/torrents'): SourceMatchState.matched(true),
+    }),
+  });
 
   @override
   Future<ResolvedSourceMatches> resolveAll(
@@ -339,10 +394,7 @@ class _RecordingExtensions extends Fake implements ExtensionHost {
   ) async {
     resolvedAnimeId = anime.id;
     resolvedPreferences = preferences;
-    return const ResolvedSourceMatches({
-      SourceId('example/episodes'): SourceMatchState.failed('No match'),
-      SourceId('example/torrents'): SourceMatchState.matched(true),
-    });
+    return matches;
   }
 
   @override

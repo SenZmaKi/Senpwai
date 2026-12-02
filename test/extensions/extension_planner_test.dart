@@ -160,6 +160,16 @@ void main() {
       expect(jobs.first.recovery?.resolution, Resolution.res1080p.name);
     });
 
+    test('falls back to other audio when preferred links mismatch', () async {
+      extension.settings = {...extension.settings, 'dubOnlyAt1080': true};
+      final batch = await planner().plan(
+        request: request(allowQualityFallback: false),
+        anime: _anime(),
+      );
+      final jobs = batch.jobs.cast<PreparedHttpDownloadJob>();
+      expect(jobs.map((j) => j.recovery?.linkLocator), ['e1.dub', 'e2.dub']);
+    });
+
     test('refresh refuses a link that now describes another file', () async {
       final job =
           (await planner().plan(request: request(), anime: _anime())).jobs.first

@@ -139,7 +139,8 @@ static char *sq_take_error(SqEngine *engine) {
   // a fresh, short slice; failures fall back to fewer details.
   engine->deadline_ms = sq_now_ms() + SQ_DESCRIBE_MS;
   JSValue error = JS_GetException(context);
-  JSValue description = JS_NewObject(context);
+  // No prototype, so an inherited toJSON cannot run during serialization.
+  JSValue description = JS_NewObjectProto(context, JS_NULL);
   if (JS_IsException(description)) {
     JS_FreeValue(context, error);
     return sq_copy(fallback, sizeof(fallback) - 1);

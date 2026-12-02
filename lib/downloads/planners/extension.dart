@@ -406,8 +406,8 @@ class ExtensionDownloadPlanner {
     );
   }
 
-  /// Eligible links, preferring the requested audio and then the closest
-  /// declared quality. Links with an undeclared quality are checked after
+  /// Eligible links, preferring the requested audio, then unknown audio, and
+  /// then the closest declared quality. Links with an undeclared quality are checked after
   /// probing.
   static List<ExtensionLink> _candidates(
     List<ExtensionLink> links,
@@ -422,22 +422,18 @@ class ExtensionDownloadPlanner {
                   link.resolution == request.resolution),
         )
         .toList();
-    if (eligible.isEmpty) return const [];
-    final exactAudio = [
-      for (final link in eligible)
-        if (link.audio == request.language) link,
-    ];
-    final unknownAudio = [
-      for (final link in eligible)
-        if (link.audio == null) link,
-    ];
-    final pool = exactAudio.isNotEmpty
-        ? exactAudio
-        : (unknownAudio.isNotEmpty ? unknownAudio : eligible);
+    // Fallback audio stays a candidate in case every preferred link turns
+    // out unusable once probed or unreachable.
+    int audio(ExtensionLink link) =>
+        link.audio == request.language ? 0 : (link.audio == null ? 1 : 2);
     int distance(ExtensionLink link) => link.resolution == null
         ? 1 << 30
         : (link.resolution!.value - request.resolution.value).abs();
-    return [...pool]..sort((a, b) => distance(a).compareTo(distance(b)));
+    return eligible..sort(
+      (a, b) => audio(a) != audio(b)
+          ? audio(a).compareTo(audio(b))
+          : distance(a).compareTo(distance(b)),
+    );
   }
 
   /// Probes [direct]'s file, skipping hosts in [deadHosts]. A server that

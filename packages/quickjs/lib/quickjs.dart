@@ -39,7 +39,15 @@ class JsError implements Exception {
 /// Scripts reach the host by calling `__post(json)`. Posted messages queue
 /// until [takeOutbox]. Every [eval] and [call] runs the job queue until it is
 /// empty, so promise chains settle before control returns.
-class QuickJsEngine {
+class QuickJsEngine implements Finalizable {
+  /// Frees engines that were never disposed, e.g. when their isolate is
+  /// killed.
+  static final _finalizer = NativeFinalizer(
+    Native.addressOf<NativeFunction<Void Function(Pointer<native.SqEngine>)>>(
+      native.sqFree,
+    ).cast(),
+  );
+
   Pointer<native.SqEngine> _engine;
 
   /// [sliceLimit] caps the synchronous CPU time of one [eval] or [call],
@@ -56,6 +64,7 @@ class QuickJsEngine {
     if (_engine == nullptr) {
       throw StateError('Could not create a QuickJS runtime.');
     }
+    _finalizer.attach(this, _engine.cast(), detach: this);
   }
 
   bool get isDisposed => _engine == nullptr;
@@ -98,6 +107,7 @@ class QuickJsEngine {
 
   void dispose() {
     if (_engine == nullptr) return;
+    _finalizer.detach(this);
     native.sqFree(_engine);
     _engine = nullptr;
   }

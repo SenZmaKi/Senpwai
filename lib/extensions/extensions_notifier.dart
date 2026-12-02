@@ -157,12 +157,17 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
       repository.key,
       () => _installer.fetchIndex(repository),
     );
-    final repositories = [...state.repositories, repository];
-    await _store.save(repositories);
-    state = state.copyWith(
-      repositories: repositories,
-      indexes: {...state.indexes, repository.key: AsyncData(index)},
-    );
+    await _exclusive(() async {
+      if (_has(repository)) {
+        throw const ExtensionRepositoryException('That repository is added.');
+      }
+      final repositories = [...state.repositories, repository];
+      await _store.save(repositories);
+      state = state.copyWith(
+        repositories: repositories,
+        indexes: {...state.indexes, repository.key: AsyncData(index)},
+      );
+    });
   }
 
   /// Compatible extensions [repository] lists that aren't installed from
@@ -176,21 +181,24 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
 
   /// Installs [installable] extensions, carrying on past failures, and
   /// restarts the worker once at the end.
-  Future<InstallAllResult> installAll(ExtensionRepository repository) =>
-      _busy(repository.key, () async {
-        final installed = <String>[];
-        final failed = <String, Object>{};
-        for (final entry in installable(repository)) {
-          try {
-            await _busy(entry.id, () => _installer.install(repository, entry));
-            installed.add(entry.name);
-          } on Object catch (error) {
-            failed[entry.name] = error;
-          }
+  Future<InstallAllResult> installAll(ExtensionRepository repository) => _busy(
+    repository.key,
+    () => _exclusive(() async {
+      _checkAdded(repository);
+      final installed = <String>[];
+      final failed = <String, Object>{};
+      for (final entry in installable(repository)) {
+        try {
+          await _busy(entry.id, () => _installer.install(repository, entry));
+          installed.add(entry.name);
+        } on Object catch (error) {
+          failed[entry.name] = error;
         }
-        if (installed.isNotEmpty) await _reload();
-        return (installed: installed, failed: failed);
-      });
+      }
+      if (installed.isNotEmpty) await _reload();
+      return (installed: installed, failed: failed);
+    }),
+  );
 
   /// Newer (or rolled back) versions [repository] lists of the extensions
   /// installed from it.
@@ -223,59 +231,71 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
       _lastChecked[repository.key] = clock();
     }
     await Future.wait(repositories.map(_fetch));
-    final updated = <({String name, String version})>[];
-    for (final repository in repositories) {
-      for (final entry in updatable(repository)) {
-        if (state.busy.contains(entry.id)) continue;
-        try {
-          await _busy(entry.id, () => _installer.install(repository, entry));
-          updated.add((name: entry.name, version: entry.version));
-        } on Object catch (error) {
-          _log.warningWithMetadata(
-            'Could not update extension',
-            metadata: {'extension': entry.id, 'error': '$error'},
-          );
+    final updated = await _exclusive(() async {
+      final updated = <({String name, String version})>[];
+      for (final repository in repositories) {
+        if (!_has(repository)) continue;
+        for (final entry in updatable(repository)) {
+          try {
+            await _busy(entry.id, () => _installer.install(repository, entry));
+            updated.add((name: entry.name, version: entry.version));
+          } on Object catch (error) {
+            _log.warningWithMetadata(
+              'Could not update extension',
+              metadata: {'extension': entry.id, 'error': '$error'},
+            );
+          }
         }
       }
-    }
+      if (updated.isNotEmpty) await _reload();
+      return updated;
+    });
     if (updated.isEmpty) return;
-    await _reload();
     state = state.copyWith(lastAutoUpdate: ExtensionAutoUpdate(updated));
   }
 
   /// Removes [repository] and uninstalls the extensions installed from it.
-  Future<void> removeRepository(ExtensionRepository repository) =>
-      _busy(repository.key, () async {
-        for (final extension in state.installed) {
-          if (extension.record?.repositoryKey == repository.key) {
-            await _installer.uninstall(extension.id);
-          }
+  Future<void> removeRepository(ExtensionRepository repository) => _busy(
+    repository.key,
+    () => _exclusive(() async {
+      for (final extension in state.installed) {
+        if (extension.record?.repositoryKey == repository.key) {
+          await _installer.uninstall(extension.id);
         }
-        final repositories = [
-          for (final existing in state.repositories)
-            if (existing.key != repository.key) existing,
-        ];
-        await _store.save(repositories);
-        state = state.copyWith(
-          repositories: repositories,
-          indexes: {...state.indexes}..remove(repository.key),
-        );
-        await _reload();
-      });
+      }
+      final repositories = [
+        for (final existing in state.repositories)
+          if (existing.key != repository.key) existing,
+      ];
+      await _store.save(repositories);
+      state = state.copyWith(
+        repositories: repositories,
+        indexes: {...state.indexes}..remove(repository.key),
+      );
+      await _reload();
+    }),
+  );
 
   /// Installs or updates [entry] from [repository].
   Future<void> install(
     ExtensionRepository repository,
     RepositoryExtension entry,
-  ) => _busy(entry.id, () async {
-    await _installer.install(repository, entry);
-    await _reload();
-  });
+  ) => _busy(
+    entry.id,
+    () => _exclusive(() async {
+      _checkAdded(repository);
+      await _installer.install(repository, entry);
+      await _reload();
+    }),
+  );
 
-  Future<void> uninstall(String id) => _busy(id, () async {
-    await _installer.uninstall(id);
-    await _reload();
-  });
+  Future<void> uninstall(String id) => _busy(
+    id,
+    () => _exclusive(() async {
+      await _installer.uninstall(id);
+      await _reload();
+    }),
+  );
 
   Future<void> _fetch(ExtensionRepository repository) async {
     state = state.copyWith(indexes: {...state.indexes}..remove(repository.key));
@@ -311,6 +331,25 @@ class ExtensionsNotifier extends Notifier<ExtensionsState> {
           settings: catalog.settings[id] ?? const [],
         ),
     ];
+  }
+
+  bool _has(ExtensionRepository repository) =>
+      state.repositories.any((existing) => existing.key == repository.key);
+
+  void _checkAdded(ExtensionRepository repository) {
+    if (!_has(repository)) {
+      throw const ExtensionRepositoryException('That repository was removed.');
+    }
+  }
+
+  Future<void> _mutations = Future.value();
+
+  /// Runs [operation] after every earlier one, so installs, updates and
+  /// removals each see the others' finished result on disk and in [state].
+  Future<T> _exclusive<T>(Future<T> Function() operation) {
+    final result = _mutations.then((_) => operation());
+    _mutations = result.then((_) {}, onError: (Object _) {});
+    return result;
   }
 
   Future<T> _busy<T>(String key, Future<T> Function() operation) async {

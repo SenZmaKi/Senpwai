@@ -6,6 +6,18 @@ import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 
 void main() {
+  test('keeps torrent preferences saved under their Nyaa names', () {
+    final sources = SourcePreferences.fromJson({
+      'nyaaDefaultFilters': {'minSeeders': 5, 'sort': 'seeders'},
+      'skipNyaaReviewWhenUnambiguous': true,
+      'skipUnavailableNyaaEpisodes': true,
+    });
+    expect(sources.torrentDefaultFilters.minSeeders, 5);
+    expect(sources.torrentDefaultFilters.sort.name, 'seeders');
+    expect(sources.skipTorrentReviewWhenUnambiguous, isTrue);
+    expect(sources.skipUnavailableTorrentEpisodes, isTrue);
+  });
+
   group('AppSettings', () {
     test('defaults match functional settings plan', () {
       final settings = AppSettings.defaults();

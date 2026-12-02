@@ -29,8 +29,12 @@ void main() {
         'apiVersion': 1,
         'hosts': ['example.com'],
         'sources': [
-          for (final source in sources)
-            {'id': 'main', 'name': source, 'priority': ?priority},
+          for (final (index, source) in sources.indexed)
+            {
+              'id': index == 0 ? 'main' : 'extra$index',
+              'name': source,
+              'priority': ?priority,
+            },
         ],
       }),
     );
@@ -53,6 +57,17 @@ void main() {
       'gamma/main': 'Shared · gamma',
       'delta/main': 'Unique',
     });
+  });
+
+  test('sources sharing a name within one extension use their ids', () async {
+    await install('alpha', 'Alpha', ['Shared', 'Shared']);
+
+    final names = [
+      for (final source in (await SourceCatalog.load(extensions)).sources)
+        source.name,
+    ]..sort();
+
+    expect(names, ['Shared · extra1', 'Shared · main']);
   });
 
   test('sources are ordered by priority, highest first, then id', () async {

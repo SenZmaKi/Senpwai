@@ -561,15 +561,20 @@ class SourcePreferences {
           ).entries)
             if (value is Map) key: value.cast<String, Object?>(),
         },
+        // Before torrent sources became extensions these were Nyaa's.
         torrentDefaultFilters: torrentFiltersFromJson(
-          _mapValue(json['torrentDefaultFilters']),
+          _mapValue(
+            json['torrentDefaultFilters'] ?? json['nyaaDefaultFilters'],
+          ),
         ),
         skipTorrentReviewWhenUnambiguous: _boolValue(
-          json['skipTorrentReviewWhenUnambiguous'],
+          json['skipTorrentReviewWhenUnambiguous'] ??
+              json['skipNyaaReviewWhenUnambiguous'],
           false,
         ),
         skipUnavailableTorrentEpisodes: _boolValue(
-          json['skipUnavailableTorrentEpisodes'],
+          json['skipUnavailableTorrentEpisodes'] ??
+              json['skipUnavailableNyaaEpisodes'],
           false,
         ),
         browserTransportIdleTimeoutMinutes:

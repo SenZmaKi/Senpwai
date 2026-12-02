@@ -59,6 +59,11 @@ void main() {
   final retryable = <String, Object>{
     'browser unavailable': const BrowserUnavailableException('no UI'),
     'stopped runtime': const ExtensionHostException('stopped', retryable: true),
+    'unreachable download server': const DownloadUserError(
+      title: 'Download server unreachable',
+      description: 'Try again later.',
+      retryable: true,
+    ),
     'server error': DioException(
       requestOptions: RequestOptions(path: 'https://source.test'),
       response: Response<void>(

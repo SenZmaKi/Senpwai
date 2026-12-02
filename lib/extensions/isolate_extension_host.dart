@@ -37,6 +37,7 @@ class IsolateExtensionHost implements ExtensionHost {
 
   /// The worker a reload replaced, finishing its calls before it stops.
   Future<void>? _retiring;
+  Future<_Worker>? _retiringWorker;
   var _disposed = false;
 
   IsolateExtensionHost({
@@ -119,8 +120,12 @@ class IsolateExtensionHost implements ExtensionHost {
     if (worker == null) return;
     final retiring = _retire(worker);
     _retiring = retiring;
+    _retiringWorker = worker;
     await retiring;
-    if (identical(_retiring, retiring)) _retiring = null;
+    if (identical(_retiring, retiring)) {
+      _retiring = null;
+      _retiringWorker = null;
+    }
   }
 
   static const _retireTimeout = Duration(minutes: 1);
@@ -189,13 +194,18 @@ class IsolateExtensionHost implements ExtensionHost {
 
   Future<void> dispose() async {
     _disposed = true;
-    await _stopWorker();
+    final retiring = _retiringWorker;
+    _retiringWorker = null;
+    await Future.wait([_stopWorker(), if (retiring != null) _stop(retiring)]);
   }
 
   Future<void> _stopWorker() async {
     final worker = _worker;
     _worker = null;
-    if (worker == null) return;
+    if (worker != null) await _stop(worker);
+  }
+
+  static Future<void> _stop(Future<_Worker> worker) async {
     try {
       await (await worker).stop();
     } on Object {

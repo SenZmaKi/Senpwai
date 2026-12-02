@@ -5,6 +5,7 @@ import 'package:senpwai/extensions/js/js_prelude.dart';
 /// it at the test server.
 ExtensionManifest fixtureManifest({
   List<String> hosts = const ['127.0.0.1'],
+  List<String> browserHosts = const [],
   List<String> capabilities = const [],
 }) => ExtensionManifest.fromJson({
   'id': 'fixture',
@@ -12,6 +13,7 @@ ExtensionManifest fixtureManifest({
   'version': '1.0.0',
   'apiVersion': jsExtensionApiVersion,
   'hosts': hosts,
+  'browserHosts': browserHosts,
   'sources': [
     {
       'id': 'site',
@@ -32,6 +34,13 @@ ExtensionManifest fixtureManifest({
       'key': 'undeclaredQuality',
       'type': 'toggle',
       'label': 'Undeclared quality',
+      'default': false,
+    },
+    // The Japanese link is an undeclared 720p; only a dub has 1080p.
+    {
+      'key': 'dubOnlyAt1080',
+      'type': 'toggle',
+      'label': 'Dub only at 1080p',
       'default': false,
     },
     // The 1080p link keeps its id but now declares 720p.
@@ -75,6 +84,21 @@ registerExtension({
       },
 
       async links(anime, episode, ctx) {
+        if (ctx.settings.dubOnlyAt1080) {
+          return [
+            {
+              id: `${episode.id}.720p`,
+              audio: 'ja',
+              url: `${base(ctx)}/files/${episode.id}.720p.mp4`,
+            },
+            {
+              id: `${episode.id}.dub`,
+              resolution: 1080,
+              audio: 'en',
+              url: `${base(ctx)}/files/${episode.id}.dub.1080p.mp4`,
+            },
+          ];
+        }
         if (ctx.settings.undeclaredQuality) {
           return ['720p', '1080p'].map((quality) => ({
             id: `${episode.id}.${quality}`,

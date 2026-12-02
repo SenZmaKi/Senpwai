@@ -8,6 +8,7 @@ import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/tracking/repository.dart';
 import 'package:senpwai/tracking/service.dart';
+import 'package:senpwai/tracking/tracker.dart';
 
 import '../support/support.dart';
 
@@ -43,6 +44,37 @@ void main() {
     expect(saved.map((item) => item.anilistId), [1, 2]);
     expect(saved.first.language, Language.english);
     expect(ui.current.trackedAnime.map((item) => item.anilistId), [1, 2]);
+  });
+
+  test('a check keeps preferences another engine saved meanwhile', () async {
+    final checkedAt = DateTime.utc(2026, 6);
+    final ui = TrackingService(
+      readSettings: () => const AppSettings(),
+      downloads: _Downloads(),
+      repository: repository,
+      trackedAnime: [_tracked(1)],
+      tracker: AnimeTracker(
+        now: () => checkedAt,
+        loadAnime: (id) async => AnilistAnime(
+          id: id,
+          title: const AnilistTitle(romaji: 'Example'),
+          episode: 3,
+          episodes: 12,
+          genres: const [],
+        ),
+        resolveLastEpisode: (_, _) async {
+          // The user changes a preference in another engine mid-check.
+          await repository.save([_tracked(1).copyWith(skipFillers: true)]);
+          return 2;
+        },
+        prepareBatch: (_, _, _, _, _, _) => throw StateError('unexpected'),
+      ),
+    );
+    addTearDown(ui.dispose);
+
+    await ui.checkNow();
+
+    expect((await repository.load()).single.skipFillers, isTrue);
   });
 
   test('reload picks up another engine\'s writes without saving', () async {

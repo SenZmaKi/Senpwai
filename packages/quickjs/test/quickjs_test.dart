@@ -74,6 +74,16 @@ void main() {
     expect(engine.takeOutbox(), [3]);
   });
 
+  test('an inherited toJSON cannot hang error reporting', () {
+    expect(
+      () => engine.eval('''
+        Object.prototype.toJSON = function () { for (;;) {} };
+        throw new Error("boom");
+      '''),
+      throwsA(isA<JsError>().having((e) => e.message, 'message', 'boom')),
+    );
+  });
+
   test('caps the outbox and keeps earlier messages', () {
     expect(
       () => engine.eval('''

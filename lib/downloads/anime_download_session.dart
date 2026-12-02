@@ -14,6 +14,7 @@ import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
+import 'package:senpwai/extensions/extensions_notifier.dart';
 import 'package:senpwai/downloads/target_path_planner.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/app_lifecycle.dart';
@@ -209,6 +210,7 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
   Timer? _filesystemWatchDebounceTimer;
   String? _watchedFolder;
   var _filesystemWatchGeneration = 0;
+  var _sourceResolution = 0;
   bool _resolvedFolderExisted = false;
   bool? _startEpisodeSelectedByUser;
 
@@ -245,6 +247,10 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
       },
     );
     ref.listen(AppSettingsNotifier.provider.select((s) => s.sources), (_, _) {
+      unawaited(_resolveSources());
+    });
+    // Installing or updating an extension changes what can match.
+    ref.listen(ExtensionsNotifier.provider.select((s) => s.catalog), (_, _) {
       unawaited(_resolveSources());
     });
     ref.listen(AppSettingsNotifier.provider.select((s) => s.downloads), (_, _) {
@@ -515,13 +521,15 @@ class AnimeDownloadSessionNotifier extends Notifier<AnimeDownloadSessionState> {
   }
 
   Future<void> _resolveSources() async {
+    final generation = ++_sourceResolution;
     final preferences = ref.read(AppSettingsNotifier.provider).sources;
     final matches = await traceAsync(
       'anime_sources.resolve_all',
       () => _extensionHost.resolveAll(_anime, preferences),
       arguments: {'anilistId': _anime.id},
     );
-    if (!ref.mounted) return;
+    // A newer resolution started with newer sources or settings.
+    if (!ref.mounted || generation != _sourceResolution) return;
     final selection = SourceSelection(preferences);
     final preferredSource = selection.selectPreferredSource(
       matches: matches,

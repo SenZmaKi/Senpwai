@@ -269,6 +269,7 @@ class TrackingService {
                       (checked.resolution != item.resolution ||
                           checked.language != item.language ||
                           checked.downloadFolder != item.downloadFolder ||
+                          checked.skipFillers != item.skipFillers ||
                           checked.preferredSource != item.preferredSource ||
                           checked.sourceSelectedByUser !=
                               item.sourceSelectedByUser),

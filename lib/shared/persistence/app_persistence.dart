@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/extensions/extension_protocol.dart';
+import 'package:senpwai/extensions/extension_repositories.dart';
 import 'package:senpwai/extensions/isolate_extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/net/download/download_config.dart';
@@ -119,6 +120,7 @@ class AppPersistence {
   static Future<void> initializeCore({
     Directory? rootDirectory,
     BrowserTransport? browserTransport,
+    bool recoverExtensions = false,
   }) async {
     if (_paths != null) return;
 
@@ -175,6 +177,11 @@ class AppPersistence {
     await GlobalDio.initialize(
       cookiesDirectory: initializedPaths.networkCookiesDirectory,
     );
+    if (recoverExtensions) {
+      await ExtensionInstaller.recoverInterrupted(
+        initializedPaths.extensionsDirectory,
+      );
+    }
     sources = await SourceCatalog.load(initializedPaths.extensionsDirectory);
     ExtensionHost.instance = IsolateExtensionHost(
       config: ExtensionWorkerConfig(
@@ -197,6 +204,8 @@ class AppPersistence {
     await initializeCore(
       rootDirectory: rootDirectory,
       browserTransport: browserTransport,
+      // Extensions are only installed from the UI engine.
+      recoverExtensions: true,
     );
     _windowStateRepository = WindowStateRepository(file: paths.windowStateFile);
     AppImageCache.initialize(

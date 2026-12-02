@@ -113,6 +113,10 @@ class JsHostApi {
       if (_siteDownStatuses.contains(response['status'])) _reportUnreachable();
       return response;
     } on DioException catch (error) {
+      // Dio wraps adapter failures; callers retry on the unwrapped one.
+      if (error.error case final BrowserUnavailableException unavailable) {
+        throw unavailable;
+      }
       // Offline requests wait in the connectivity interceptor, so these
       // failures happened with a working connection.
       if (_siteDownStatuses.contains(error.response?.statusCode) ||
@@ -148,11 +152,6 @@ class JsHostApi {
       final other => throw ExtensionHostException('Unknown cache "$other"'),
     };
     final allowErrorStatus = args['allowErrorStatus'] == true;
-    // The WebView follows redirects itself and cannot expose them, so only
-    // its final URL can be checked. Native requests check every hop.
-    final browser =
-        GlobalDio.browserTransport != null &&
-        GlobalDio.browserRoutingPolicy.browserOriginFor(uri.host) != null;
     var method = (args['method'] as String? ?? 'GET').toUpperCase();
     final mode = _browserMode(args, uri, method);
     final capture = args['captureNavigation'] as String?;
@@ -164,6 +163,12 @@ class JsHostApi {
     }
     Object? data = form ?? json ?? args['body'];
     for (var redirects = 0; ; redirects++) {
+      // The WebView follows redirects itself and cannot expose them, so only
+      // its final URL can be checked. Native requests check every hop, and a
+      // hop can move to a browser host.
+      final browser =
+          GlobalDio.browserTransport != null &&
+          GlobalDio.browserRoutingPolicy.browserOriginFor(uri.host) != null;
       final response = await _dio().requestUri<String>(
         uri,
         data: data,
@@ -430,9 +435,12 @@ class JsHostApi {
 
   static Future<void> _sleep(int milliseconds) async {
     final token = currentRequestCancelToken();
-    final delay = Future<void>.delayed(Duration(milliseconds: milliseconds));
-    if (token == null) return delay;
-    await Future.any([delay, token.whenCancel]);
+    final elapsed = Completer<void>();
+    final timer = Timer(Duration(milliseconds: milliseconds), elapsed.complete);
+    if (token == null) return elapsed.future;
+    await Future.any([elapsed.future, token.whenCancel]);
+    // A cancelled sleep must not keep its timer until the deadline.
+    timer.cancel();
     if (token.isCancelled) throw token.cancelError!;
   }
 }

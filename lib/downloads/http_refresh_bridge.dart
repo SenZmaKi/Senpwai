@@ -91,6 +91,7 @@ class HttpRefreshBridge {
           e is TimeoutException ||
           e is BrowserUnavailableException ||
           (e is ExtensionHostException && e.retryable) ||
+          (e is DownloadUserError && e.retryable) ||
           (e is DioException &&
               (e.type != DioExceptionType.badResponse ||
                   e.response?.statusCode == 429 ||

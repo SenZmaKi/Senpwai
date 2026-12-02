@@ -8,6 +8,8 @@ import 'package:senpwai/downloads/manager.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
+import 'package:senpwai/extensions/extensions_notifier.dart';
+import 'package:senpwai/extensions/source_catalog.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/sources/shared/shared.dart';
@@ -18,6 +20,8 @@ import '../support/support.dart';
 
 void main() {
   setUpAll(setupTestApp);
+
+  _sourcesAppearAfterInstall();
 
   test(
     'details starts from tracking; edits stay local until untrack/retrack',
@@ -103,6 +107,45 @@ void main() {
   );
 }
 
+void _sourcesAppearAfterInstall() {
+  test('matches sources installed while the anime is open', () async {
+    const anime = AnilistAnime(
+      id: 2,
+      title: AnilistTitle(romaji: 'Other'),
+      genres: [],
+      episode: 3,
+    );
+    final extensions = _InstallingExtensions();
+    final provider = AnimeDownloadSessionNotifier.provider(anime);
+    final container = ProviderContainer(
+      overrides: [
+        AnimeDownloadSessionNotifier.provider.overrideWith2(
+          (value) =>
+              AnimeDownloadSessionNotifier(value, extensionHost: extensions),
+        ),
+        DownloadManagerNotifier.provider.overrideWith(_Downloads.new),
+        ExtensionsNotifier.provider.overrideWith(_Catalog.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final subscription = container.listen(provider, (_, _) {});
+    addTearDown(subscription.close);
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 50));
+    await settle();
+    expect(container.read(provider).selectedSource, isNull);
+
+    extensions.installed = true;
+    (container.read(ExtensionsNotifier.provider.notifier) as _Catalog).reload();
+    await settle();
+
+    expect(
+      container.read(provider).selectedSource,
+      const SourceId('example/torrents'),
+    );
+  });
+}
+
 class _Extensions extends Fake implements ExtensionHost {
   @override
   Future<ResolvedSourceMatches> resolveAll(
@@ -117,4 +160,26 @@ class _Extensions extends Fake implements ExtensionHost {
 class _Downloads extends DownloadManagerNotifier {
   @override
   DownloadManagerState build() => const DownloadManagerState();
+}
+
+class _Catalog extends ExtensionsNotifier {
+  @override
+  ExtensionsState build() =>
+      const ExtensionsState(catalog: SourceCatalog.empty);
+
+  // A fresh catalog, as a reload after an install produces.
+  void reload() => state = state.copyWith(catalog: SourceCatalog([...[]]));
+}
+
+class _InstallingExtensions extends Fake implements ExtensionHost {
+  var installed = false;
+
+  @override
+  Future<ResolvedSourceMatches> resolveAll(
+    AnilistAnimeBase anime,
+    SourcePreferences preferences,
+  ) async => ResolvedSourceMatches({
+    if (installed)
+      const SourceId('example/torrents'): const SourceMatchState.matched(true),
+  });
 }

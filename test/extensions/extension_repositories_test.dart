@@ -11,6 +11,8 @@ import 'package:senpwai/extensions/source_catalog.dart';
 import '../support/support.dart';
 
 void main() {
+  _recovery();
+
   late Directory extensions;
   late Map<String, List<int>> served;
   late ExtensionInstaller installer;
@@ -308,5 +310,39 @@ void main() {
       'github:someone/exts',
       repository.key,
     ]);
+  });
+}
+
+void _recovery() {
+  test('recovers an update interrupted between its two renames', () async {
+    final root = await Directory.systemTemp.createTemp('extensions-recovery-');
+    addTearDown(() => root.delete(recursive: true));
+    Future<void> folder(String name) async {
+      final directory = Directory(path.join(root.path, name));
+      await directory.create();
+      await File(path.join(directory.path, 'index.js')).writeAsString(name);
+    }
+
+    // Moved aside, replacement never landed.
+    await folder('.backup-my-ext-1a2b');
+    await folder('.staging-my-ext-1a2b');
+    // Replacement landed, the old copy was never deleted.
+    await folder('done');
+    await folder('.backup-done-3c4d');
+
+    await ExtensionInstaller.recoverInterrupted(root);
+
+    final names = [
+      for (final entry in root.listSync()) path.basename(entry.path),
+    ]..sort();
+    expect(names, ['done', 'my-ext']);
+    expect(
+      File(path.join(root.path, 'my-ext', 'index.js')).readAsStringSync(),
+      '.backup-my-ext-1a2b',
+    );
+    expect(
+      File(path.join(root.path, 'done', 'index.js')).readAsStringSync(),
+      'done',
+    );
   });
 }

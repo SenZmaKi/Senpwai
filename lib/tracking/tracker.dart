@@ -418,15 +418,23 @@ class AnimeTracker {
       freshAnime,
       settings.sources,
     );
-    if (matches.bySource.values.any((match) => match.retryable)) {
-      throw const TrackingRetryLater('A source is temporarily unreachable.');
-    }
     final source = SourceSelection(settings.sources).selectPreferredSource(
       matches: matches,
       sourceSelectedByUser: tracked.sourceSelectedByUser,
       selectedSource: tracked.preferredSource,
       lockSelectedSource: tracked.sourceSelectedByUser,
     );
+    // Only a source that would have been picked over [source] is worth
+    // waiting for; an unrelated unreachable one must not hold the check up.
+    final preferred = tracked.sourceSelectedByUser
+        ? [?tracked.preferredSource]
+        : settings.sources
+              .ordered(matches.sources)
+              .takeWhile((candidate) => candidate != source)
+              .where(settings.sources.isEnabled);
+    if (preferred.any((candidate) => matches[candidate].retryable)) {
+      throw const TrackingRetryLater('A source is temporarily unreachable.');
+    }
     if (source == null) {
       throw StateError(
         tracked.sourceSelectedByUser

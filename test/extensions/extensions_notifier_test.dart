@@ -169,6 +169,23 @@ void main() {
     ]);
   });
 
+  test('removing a repository mid-install leaves nothing behind', () async {
+    publish('1.0.0');
+    final container = launch();
+    final notifier = container.read(ExtensionsNotifier.provider.notifier);
+    await notifier.addRepository(repository);
+    final entry = stateOf(
+      container,
+    ).indexes[repository.key]!.value!.extensions.single;
+
+    final installing = notifier.install(repository, entry);
+    final removing = notifier.removeRepository(repository);
+    await Future.wait([installing, removing]);
+
+    expect(stateOf(container).repositories, isEmpty);
+    expect(stateOf(container).installedById('example'), isNull);
+  });
+
   test('leaves extensions alone when nothing changed', () async {
     await installed('1.0.0');
     final container = launch();

@@ -13,6 +13,7 @@ import 'package:senpwai/downloads/torrent_network_settings.dart';
 import 'package:senpwai/downloads/torrent_search.dart';
 import 'package:senpwai/downloads/torrent_review.dart';
 import 'package:senpwai/downloads/target_path_planner.dart';
+import 'package:senpwai/shared/net/capped_bytes.dart';
 import 'package:senpwai/shared/net/net.dart';
 import 'package:senpwai/shared/net/net_config.dart';
 import 'package:senpwai/sources/shared/matcher/torrent.dart';
@@ -59,6 +60,9 @@ bool looksLikeVideoFile(String filePath) {
 }
 
 const _maxCandidateInspections = 15;
+
+/// Season packs stay well under this; anything bigger isn't a torrent file.
+const _maxTorrentFileBytes = 16 << 20;
 
 /// Plans torrent downloads from a torrent index: builds the searches, scores
 /// the results and picks season packs or episode files from the torrents.
@@ -618,18 +622,27 @@ class TorrentDownloadPlanner {
   }
 
   Future<Uint8List> _fetchTorrentData(String url) async {
-    final response = await _dio.get<List<int>>(
-      url,
-      options: Options(
-        responseType: ResponseType.bytes,
-        extra: NetConfig.getInstance()
-            .buildCacheOptions(
-              policy: CachePolicy.forceCache,
-              maxStale: NetConfig.getInstance().referenceCacheTtl,
-            )
-            .toExtra(),
-      ),
-    );
+    final Response<List<int>> response;
+    try {
+      response = await getCappedBytes(
+        _dio,
+        Uri.parse(url),
+        maxBytes: _maxTorrentFileBytes,
+        options: Options(
+          extra: NetConfig.getInstance()
+              .buildCacheOptions(
+                policy: CachePolicy.forceCache,
+                maxStale: NetConfig.getInstance().referenceCacheTtl,
+              )
+              .toExtra(),
+        ),
+      );
+    } on ResponseTooLargeException {
+      throw const DownloadUserError(
+        title: 'Torrent metadata unavailable',
+        description: 'The torrent file is too large to be a torrent file.',
+      );
+    }
     final data = response.data;
     if (data == null || data.isEmpty) {
       throw const DownloadUserError(

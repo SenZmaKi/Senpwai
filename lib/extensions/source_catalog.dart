@@ -114,9 +114,12 @@ class SourceCatalog {
       );
     }
     // Sources sharing a name are told apart by their extension's name, or by
-    // its id when the extensions share a name too.
+    // its id when the extensions share a name too, or by their own id within
+    // one extension.
     String nameOf(ExtensionManifest manifest, ExtensionSourceManifest source) {
       if (nameCounts[source.name]! == 1) return source.name;
+      final siblings = manifest.sources.where((s) => s.name == source.name);
+      if (siblings.length > 1) return '${source.name} · ${source.id}';
       final owner = extensionNameCounts[manifest.name]! == 1
           ? manifest.name
           : manifest.id;

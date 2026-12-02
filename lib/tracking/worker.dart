@@ -41,6 +41,14 @@ Future<bool> _runTrackingWork() async {
     if (await TrackingCoordinator.runInUi(timeout: _uiRunTimeout)) return true;
     final claim = await TrackingCoordinator.claimHeadless();
     if (claim == null) return true;
+    // A UI that started before the claim existed did not wait for it; it
+    // registers before looking, so checking again after claiming closes the
+    // gap.
+    if (await TrackingCoordinator.isUiAlive()) {
+      claim.release();
+      await TrackingCoordinator.runInUi(timeout: _uiRunTimeout);
+      return true;
+    }
     try {
       await _checkHeadless();
     } finally {
@@ -68,17 +76,29 @@ Future<void> _checkHeadless() async {
     repository: AppPersistence.trackingRepository,
     trackedAnime: AppPersistence.trackedAnime,
   );
+  // WorkManager tears the engine down once the task returns, so every
+  // notification must be shown before then.
+  final notifications = <Future<void>>[];
   final events = service.stateStream
       .map((state) => state.latestEvent)
       .distinct()
       .listen((event) {
-        if (event != null) unawaited(showTrackingNotification(event));
+        if (event == null) return;
+        notifications.add(
+          showTrackingNotification(event).catchError(
+            (Object error) => _log.warningWithMetadata(
+              'Failed to show tracking notification',
+              metadata: {'event': event.kind.name, 'error': '$error'},
+            ),
+          ),
+        );
       });
   try {
     await service.checkNow();
   } finally {
     await events.cancel();
     await service.dispose();
+    await Future.wait(notifications);
   }
 }
 

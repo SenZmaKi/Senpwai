@@ -9,6 +9,7 @@ import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:path/path.dart' as path;
 import 'package:senpwai/extensions/js/extension_manifest.dart';
 import 'package:senpwai/extensions/js/js_prelude.dart';
+import 'package:senpwai/shared/net/capped_bytes.dart';
 import 'package:senpwai/shared/net/net_config.dart';
 
 // Implements docs/extension-repositories.md.
@@ -350,6 +351,33 @@ class ExtensionInstaller {
     }
   }
 
+  /// Finishes installs the app was closed in the middle of: a previous
+  /// version moved aside comes back unless its replacement made it in, and
+  /// unfinished downloads are dropped. Only the engine that installs may
+  /// call this, before it installs anything.
+  static Future<void> recoverInterrupted(Directory extensionsDirectory) async {
+    if (!await extensionsDirectory.exists()) return;
+    await for (final entry in extensionsDirectory.list()) {
+      if (entry is! Directory) continue;
+      final name = path.basename(entry.path);
+      if (name.startsWith('.staging-')) {
+        await entry.delete(recursive: true);
+      } else if (name.startsWith('.backup-')) {
+        // `.backup-<id>-<suffix>`; ids may contain dashes, suffixes don't.
+        final rest = name.substring('.backup-'.length);
+        final dash = rest.lastIndexOf('-');
+        final target = Directory(
+          path.join(extensionsDirectory.path, rest.substring(0, max(dash, 0))),
+        );
+        if (dash > 0 && !await target.exists()) {
+          await entry.rename(target.path);
+        } else {
+          await entry.delete(recursive: true);
+        }
+      }
+    }
+  }
+
   /// Installs or updates [entry]. The previous version stays in place unless
   /// every file arrives intact.
   Future<void> install(
@@ -449,20 +477,24 @@ class ExtensionInstaller {
 
   Future<Uint8List> _download(Uri uri, int maxBytes) async {
     try {
-      final response = await dio.getUri<List<int>>(
+      final response = await getCappedBytes(
+        dio,
         uri,
+        maxBytes: maxBytes,
         options: Options(
-          responseType: ResponseType.bytes,
           extra: NetConfig.getInstance()
               .buildCacheOptions(policy: CachePolicy.noCache)
               .toExtra(),
         ),
       );
       final data = response.data ?? const [];
+      // A cached or progress-less response is only checked once complete.
       if (data.length > maxBytes) {
-        throw ExtensionRepositoryException('$uri is larger than allowed.');
+        throw ResponseTooLargeException(uri, maxBytes);
       }
       return Uint8List.fromList(data);
+    } on ResponseTooLargeException {
+      throw ExtensionRepositoryException('$uri is larger than allowed.');
     } on DioException catch (error) {
       final status = error.response?.statusCode;
       throw ExtensionRepositoryException(

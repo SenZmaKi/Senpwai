@@ -312,6 +312,18 @@ void main() {
     }
   });
 
+  test('dispose stops a worker that is still retiring', () async {
+    await run('worker-id');
+    final hanging = expectLater(
+      run('hang'),
+      throwsA(isA<ExtensionHostException>()),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    unawaited(host.reloadExtensions());
+    await host.dispose();
+    await hanging.timeout(const Duration(seconds: 5));
+  });
+
   test('dispose fails pending calls and rejects new ones', () async {
     await run('worker-id');
     final hanging = expectLater(

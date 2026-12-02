@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:logging/logging.dart';
 
@@ -12,6 +13,9 @@ class JsonFileStore {
   final File file;
   Future<void> _tail = Future.value();
   int _sequence = 0;
+
+  /// Keeps temporary files apart from other engines' stores for [file].
+  final _owner = Random().nextInt(1 << 32).toRadixString(36);
   String? _pending;
   final _waiters = <Completer<void>>[];
   bool _running = false;
@@ -90,12 +94,16 @@ class JsonFileStore {
   /// queued snapshots share this durable boundary.
   Future<void> replace(String contents) async {
     await file.parent.create(recursive: true);
-    final temporary = File('${file.path}.${_sequence++}.tmp');
+    final temporary = File('${file.path}.$_owner.${_sequence++}.tmp');
     try {
       await temporary.writeAsString(contents, flush: true);
       // The file stays in place throughout; a torn copy only costs the
       // backup, which the next save rewrites.
-      if (await file.exists()) await file.copy(backup.path);
+      if (await file.exists()) {
+        // Copied aside first, so another engine's backup can't interleave.
+        final copy = await file.copy('${backup.path}.$_owner.tmp');
+        await copy.rename(backup.path);
+      }
       await temporary.rename(file.path);
     } finally {
       if (await temporary.exists()) await temporary.delete();

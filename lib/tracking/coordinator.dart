@@ -56,6 +56,8 @@ abstract final class TrackingCoordinator {
     return true;
   }
 
+  static Future<bool> isUiAlive() async => await _live(uiPortName) != null;
+
   static Future<void> notifyUiChanged() async {
     (await _live(uiPortName))?.send({'kind': 'changed'});
   }
