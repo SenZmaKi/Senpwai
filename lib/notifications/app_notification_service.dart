@@ -14,7 +14,6 @@ import 'package:window_manager/window_manager.dart' as window_manager;
 
 const backgroundNotificationActionPortName =
     'senpwai.background_notification_action';
-const downloadsNotificationRoute = '/downloads';
 
 enum NotificationActionKind { open, pause, resume, cancel }
 
@@ -293,6 +292,8 @@ class AppNotificationService {
     required int id,
     required String title,
     required String body,
+    NotificationActionTargetType? targetType,
+    String? targetId,
   }) async {
     await initialize();
     if (!await notificationsAllowed()) return;
@@ -310,7 +311,9 @@ class AppNotificationService {
         ),
         windows: const WindowsNotificationDetails(),
       ),
-      payload: 'downloads',
+      payload: targetType == null || targetId == null
+          ? 'downloads'
+          : _payload(targetType, targetId),
     );
   }
 

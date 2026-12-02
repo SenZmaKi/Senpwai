@@ -7,6 +7,7 @@ import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/downloads/manager.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/settings/settings.dart';
+import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/tracking/models.dart';
@@ -159,7 +160,66 @@ void main() {
       );
     },
   );
+
+  _browserMissTests();
 }
+
+void _browserMissTests() {
+  test(
+    'a check that missed the browser runs again when foregrounded',
+    () async {
+      var loads = 0;
+      final tracker = AnimeTracker(
+        loadAnime: (_) async {
+          // Only the first check runs with no window to show the browser in.
+          if (++loads == 1) {
+            await expectLater(
+              BrowserTransportService.instance.send(_browserRequest),
+              throwsA(isA<BrowserUnavailableException>()),
+            );
+          }
+          return const AnilistAnime(
+            id: 1,
+            title: AnilistTitle(romaji: 'Example'),
+            genres: [],
+            episode: 1,
+          );
+        },
+        resolveLastEpisode: (_, _) async => 1,
+        prepareBatch: (_, _, _, _, _, _) => throw StateError('unexpected'),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          TrackingNotifier.provider.overrideWith(
+            () => TrackingNotifier(tracker: tracker),
+          ),
+          AppSettingsNotifier.provider.overrideWith(_Settings.new),
+          DownloadManagerNotifier.provider.overrideWith(_Downloads.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(TrackingNotifier.provider.notifier);
+
+      final running = notifier.checkNow();
+      // Foregrounded mid-check: waits for it, then checks again.
+      await notifier.checkDeferred();
+      await running;
+      expect(loads, 2);
+
+      await notifier.checkDeferred();
+      expect(loads, 2);
+    },
+  );
+}
+
+final _browserRequest = BrowserTransportRequest(
+  uri: Uri.parse('https://source.test/episode'),
+  bootstrapUri: Uri.parse('https://source.test/'),
+  method: 'GET',
+  headers: const {},
+  readyTimeout: const Duration(seconds: 1),
+  timeout: const Duration(seconds: 1),
+);
 
 TrackedAnime _tracked() => TrackedAnime(
   anilistId: 1,
@@ -190,6 +250,8 @@ class _Downloads extends DownloadManagerNotifier {
   int enqueued = 0;
   @override
   DownloadManagerState build() => const DownloadManagerState();
+  @override
+  Future<DownloadManagerState> snapshot() async => state;
   @override
   Future<EnqueuedDownloadsResult> enqueueBatch(
     PreparedDownloadBatch batch,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +19,12 @@ class AppLifecycleNotifier extends Notifier<AppLifecycleState> {
     ref.onDispose(() {
       WidgetsBinding.instance.removeObserver(_observer);
     });
-    return WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
+    // Android can start the engine with no Activity, which isn't the
+    // foreground; elsewhere the window is up before the first report.
+    return WidgetsBinding.instance.lifecycleState ??
+        (Platform.isAndroid
+            ? AppLifecycleState.detached
+            : AppLifecycleState.resumed);
   }
 
   bool get isForeground => state == AppLifecycleState.resumed;

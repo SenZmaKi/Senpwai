@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -8,7 +7,6 @@ import 'package:senpwai/shared/error_report.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/net.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
-import 'package:senpwai/tracking/android_work_scheduler.dart';
 import 'package:senpwai/ui/components/app.dart';
 import 'package:senpwai/ui/components/toast.dart';
 import 'package:senpwai/ui/shared/app_error_diagnostics.dart';
@@ -27,7 +25,6 @@ Future<void> initApp() async {
   await AppNotificationService.instance.configurePresentation(
     navigatorKey: App.navigatorKey,
   );
-  if (Platform.isAndroid) await WorkManagerTrackingScheduler.initialize();
   _initNetworkErrorHandling();
   await LaunchAtStartupManager.getInstance().init(
     AppPersistence.settings.window.launchAtStartup,

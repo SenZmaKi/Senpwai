@@ -64,7 +64,9 @@ abstract class DownloadRuntime {
     required String userAgent,
   });
   void updateTorrentSettings(TorrentPreferences settings);
-  void updateNotificationSettings(NotificationPreferences settings);
+
+  /// Retries downloads parked as [DownloadQueueStatus.waitingForApp].
+  Future<void> resumeWaitingForApp();
   Future<void> checkpoint();
   Future<void> dispose();
 }
@@ -128,9 +130,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
        _maxActiveHttpDownloads = initialMaxActiveHttpDownloads,
        _httpConnectionsPerDownload = initialHttpConnectionsPerDownload,
        _torrentSettings = initialTorrentSettings {
-    _repository = DownloadRepository(
-      File(path.join(paths.stateDirectory.path, 'downloads.json')),
-    );
+    _repository = DownloadRepository(paths.downloadQueueFile);
     _recoveryDirectory = Directory(
       path.join(paths.stateDirectory.path, 'download_recovery'),
     );
@@ -1122,7 +1122,17 @@ class InProcessDownloadRuntime implements DownloadRuntime {
   }
 
   @override
-  void updateNotificationSettings(NotificationPreferences settings) {}
+  Future<void> resumeWaitingForApp() async {
+    for (final item in state.items.toList()) {
+      if (item.status != DownloadQueueStatus.waitingForApp) continue;
+      _updateItem(
+        item.id,
+        (i) => i.copyWith(status: DownloadQueueStatus.queued, clearError: true),
+      );
+      _pendingStarters[item.id] = () => unawaited(_startHttp(item.id));
+    }
+    _maybePromote();
+  }
 
   void _applyTorrentSettings(Session session, TorrentPreferences settings) {
     session.applySettingsFromTags(torrentSessionSettings(settings));
@@ -1529,6 +1539,7 @@ class InProcessDownloadRuntime implements DownloadRuntime {
       !item.status.isTerminal &&
       item.status != DownloadQueueStatus.seeding &&
       item.status != DownloadQueueStatus.needsAction &&
+      item.status != DownloadQueueStatus.waitingForApp &&
       !_userPaused.contains(item.id);
 
   int _torrentSlotsAvailable() {

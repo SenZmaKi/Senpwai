@@ -24,6 +24,10 @@ class AppPaths {
   final Directory cacheDirectory;
   final Directory stateDirectory;
   final File windowStateFile;
+
+  /// The download queue the download isolate restores at start.
+  File get downloadQueueFile =>
+      File(path.join(stateDirectory.path, 'downloads.json'));
   final Directory imageCacheDirectory;
   final Directory imageCacheMetadataDirectory;
   final File imageCacheMetadataFile;

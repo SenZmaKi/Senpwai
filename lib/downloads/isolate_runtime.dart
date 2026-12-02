@@ -53,11 +53,26 @@ class DownloadIsolateRuntime implements DownloadRuntime {
     required TorrentPreferences initialTorrentSettings,
     required this.appDataRootPath,
     required this.onError,
+    bool startNow = true,
   }) : _maxDownloadBytesPerSecond = initialMaxDownloadBytesPerSecond,
        _maxActiveHttpDownloads = initialMaxActiveHttpDownloads,
        _httpConnectionsPerDownload = initialHttpConnectionsPerDownload,
        _torrentSettings = initialTorrentSettings {
-    unawaited(_start().catchError((_) {}));
+    if (startNow) start();
+  }
+
+  /// Whether the download isolate was started; it restores and resumes the
+  /// saved queue as it starts.
+  bool get started => _ready != null;
+
+  /// Starts the download isolate unless it is running. Commands start it too.
+  void start() => unawaited(_start().catchError((_) {}));
+
+  /// The queue once the isolate has restored it; [currentState] is empty
+  /// until then.
+  Future<DownloadManagerState> restoredState() async {
+    await _ensureReady();
+    return _stateSnapshot;
   }
 
   @override
@@ -180,6 +195,10 @@ class DownloadIsolateRuntime implements DownloadRuntime {
   }
 
   @override
+  Future<void> resumeWaitingForApp() =>
+      _sendVoidCommand('resumeWaitingForApp', const {});
+
+  @override
   void updateTorrentSettings(TorrentPreferences settings) {
     _torrentSettings = settings;
     unawaited(
@@ -188,9 +207,6 @@ class DownloadIsolateRuntime implements DownloadRuntime {
       }),
     );
   }
-
-  @override
-  void updateNotificationSettings(NotificationPreferences settings) {}
 
   @override
   Future<void> checkpoint() => _sendVoidCommand('checkpoint', const {});
@@ -666,6 +682,9 @@ Future<void> _handleDownloadCommand(
         runtime.updateTorrentSettings(
           DownloadRuntimeCodec.decodeTorrentSettings(_map(payload['settings'])),
         );
+        result = null;
+      case 'resumeWaitingForApp':
+        await runtime.resumeWaitingForApp();
         result = null;
       default:
         throw UnsupportedError('Unknown download command: $type');

@@ -187,6 +187,16 @@ class BrowserTransportService extends ChangeNotifier
   int _nextRequestId = 0;
   Future<void>? _maintenance;
 
+  /// Whether a window can show the WebViews: a mounted host and, on Android,
+  /// an Activity. Without one, requests fail as retryable instead of waiting
+  /// for a view that never appears.
+  final hostAttached = ValueNotifier<bool>(false);
+
+  /// How many requests failed for want of a window, so work that ran with
+  /// the app closed can tell it missed the browser.
+  int get unavailableRequests => _unavailableRequests;
+  int _unavailableRequests = 0;
+
   /// Emits diagnostics for a WebView open failure, at most once per
   /// session. Challenge pages awaiting the user are not open failures.
   Stream<BrowserFailure> get openFailures => _openFailures.stream;
@@ -197,6 +207,28 @@ class BrowserTransportService extends ChangeNotifier
   ]);
   BrowserHostSession? get visibleSession =>
       sessions.where((session) => session.requiresInteraction).firstOrNull;
+
+  /// Updates [hostAttached]; detaching closes open sessions.
+  void setHostAttached(bool attached) {
+    if (hostAttached.value == attached) return;
+    hostAttached.value = attached;
+    if (attached) return;
+    final closing = sessions;
+    for (final timer in _idleTimers.values) {
+      timer.cancel();
+    }
+    _idleTimers.clear();
+    _sessions.clear();
+    _formSessions.clear();
+    _leasedFormSessions.clear();
+    if (closing.isEmpty) return;
+    notifyListeners();
+    for (final session in closing) {
+      unawaited(
+        session.close(reason: 'The app window closed.', detached: true),
+      );
+    }
+  }
 
   void updateIdleTimeout(Duration timeout) {
     if (timeout <= Duration.zero) {
@@ -215,6 +247,12 @@ class BrowserTransportService extends ChangeNotifier
   }) async {
     final maintenance = _maintenance;
     if (maintenance != null) await maintenance;
+    if (!hostAttached.value) {
+      _unavailableRequests++;
+      throw const BrowserUnavailableException(
+        'The browser needs the app to be open.',
+      );
+    }
     final host = request.uri.host.toLowerCase();
     if (request.bootstrapUri.host.toLowerCase() != host) {
       throw BrowserTransportException(
@@ -1268,13 +1306,20 @@ class BrowserHostSession {
     });
   }
 
-  Future<void> close({String reason = 'Browser session was closed.'}) async {
+  /// Fails pending requests. With [detached] they fail as
+  /// [BrowserUnavailableException], so callers treat them like requests made
+  /// with no window: retryable, and a link refresh waits for the app.
+  Future<void> close({
+    String reason = 'Browser session was closed.',
+    bool detached = false,
+  }) async {
     _readinessState = _ReadinessState.closed;
     _documentGeneration++;
-    _failPending(reason);
-    if (!_ready.isCompleted) {
-      _ready.completeError(BrowserTransportException(reason));
-    }
+    final error = detached
+        ? BrowserUnavailableException(reason)
+        : BrowserTransportException(reason);
+    _failPending(reason, error: error);
+    if (!_ready.isCompleted) _ready.completeError(error);
     final controller = _controller;
     requiresInteraction = false;
     if (controller != null) await _stopNavigation(controller);
@@ -1310,9 +1355,9 @@ class BrowserHostSession {
     }
   }
 
-  void _failPending(String message) {
-    final error = BrowserTransportException(message);
-    _failPendingFetches(message);
+  void _failPending(String message, {Exception? error}) {
+    error ??= BrowserTransportException(message);
+    _failPendingFetches(message, error: error);
     final submission = _pendingFormSubmission;
     if (submission != null && !submission.isCompleted) {
       submission.completeError(error);
@@ -1320,9 +1365,9 @@ class BrowserHostSession {
     _pendingFormSubmission = null;
   }
 
-  void _failPendingFetches(String message) {
+  void _failPendingFetches(String message, {Exception? error}) {
     if (_pending.isEmpty) return;
-    final error = BrowserTransportException(message);
+    error ??= BrowserTransportException(message);
     for (final completer in _pending.values) {
       if (!completer.isCompleted) completer.completeError(error);
     }

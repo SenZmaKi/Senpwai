@@ -18,6 +18,9 @@ enum DownloadQueueStatus {
   preparing,
   recovering,
   waiting,
+  // Its source refreshes links in the app's browser, which needs the app
+  // open (an Android Activity). Resumes once the browser is back.
+  waitingForApp,
   needsAction,
   // Enqueued and waiting its turn. Has never been the first batch in the
   // queue — has not started downloading yet. Distinct from [paused], which
@@ -43,6 +46,7 @@ extension DownloadQueueStatusExtension on DownloadQueueStatus {
     DownloadQueueStatus.preparing => 'Preparing',
     DownloadQueueStatus.recovering => 'Restoring',
     DownloadQueueStatus.waiting => 'Waiting to retry',
+    DownloadQueueStatus.waitingForApp => 'Waiting for app',
     DownloadQueueStatus.needsAction => 'Needs attention',
     DownloadQueueStatus.queued => 'Queued',
     DownloadQueueStatus.downloading => 'Downloading',
@@ -535,4 +539,24 @@ List<int> _normalizedEpisodeNumbers(
           episode,
       ];
   return episodes.where((episode) => episode > 0).toSet().toList()..sort();
+}
+
+/// Refreshing a link needs the app's browser, which needs the app open.
+class SourceNeedsAppException implements Exception {
+  const SourceNeedsAppException();
+
+  @override
+  String toString() => 'SourceNeedsAppException';
+}
+
+/// Android refused to start the download service because the app is in the
+/// background and holds no exemption (or the `dataSync` budget is spent), or
+/// background downloads are turned off.
+class DownloadServiceStartNotAllowed implements Exception {
+  final String message;
+
+  const DownloadServiceStartNotAllowed(this.message);
+
+  @override
+  String toString() => 'DownloadServiceStartNotAllowed: $message';
 }

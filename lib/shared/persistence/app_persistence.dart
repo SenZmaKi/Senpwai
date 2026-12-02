@@ -42,8 +42,6 @@ class AppPersistence {
 
   AppPersistence._();
 
-  static bool get isInitialized => _paths != null;
-
   static AppPaths get paths {
     final resolved = _paths;
     if (resolved == null) {
@@ -114,15 +112,12 @@ class AppPersistence {
     _settings = value;
   }
 
-  /// Everything the app needs to run, including in a background engine
-  /// with no UI. Without a [browserTransport], sources that need the
-  /// embedded browser fail with a retryable error.
-  static Future<void> initializeCore({
-    Directory? rootDirectory,
-    BrowserTransport? browserTransport,
-    bool recoverExtensions = false,
-  }) async {
+  /// Loads settings, tracked anime and installed sources, and sets up the
+  /// extension host. Runs before any UI, since on Android the app can start
+  /// for a background tracker check.
+  static Future<void> initialize({Directory? rootDirectory}) async {
     if (_paths != null) return;
+    final browserTransport = BrowserTransportService.instance;
 
     final initializedPaths = rootDirectory == null
         ? await AppPaths.initialize()
@@ -177,11 +172,9 @@ class AppPersistence {
     await GlobalDio.initialize(
       cookiesDirectory: initializedPaths.networkCookiesDirectory,
     );
-    if (recoverExtensions) {
-      await ExtensionInstaller.recoverInterrupted(
-        initializedPaths.extensionsDirectory,
-      );
-    }
+    await ExtensionInstaller.recoverInterrupted(
+      initializedPaths.extensionsDirectory,
+    );
     sources = await SourceCatalog.load(initializedPaths.extensionsDirectory);
     ExtensionHost.instance = IsolateExtensionHost(
       config: ExtensionWorkerConfig(
@@ -195,21 +188,11 @@ class AppPersistence {
       readSettings: () async =>
           ExtensionWorkerSettings.from(AppPersistence.settings),
     );
-  }
-
-  /// [initializeCore] plus what only the UI engine uses.
-  static Future<void> initialize({Directory? rootDirectory}) async {
-    if (_windowStateRepository != null) return;
-    final browserTransport = BrowserTransportService.instance;
-    await initializeCore(
-      rootDirectory: rootDirectory,
-      browserTransport: browserTransport,
-      // Extensions are only installed from the UI engine.
-      recoverExtensions: true,
+    _windowStateRepository = WindowStateRepository(
+      file: initializedPaths.windowStateFile,
     );
-    _windowStateRepository = WindowStateRepository(file: paths.windowStateFile);
     AppImageCache.initialize(
-      paths,
+      initializedPaths,
       maxSizeBytes: settings.storage.imageCacheMaxBytes,
     );
     browserTransport.updateIdleTimeout(

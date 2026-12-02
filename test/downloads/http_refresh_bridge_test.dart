@@ -82,6 +82,25 @@ void main() {
     });
   }
 
+  test('marks a missing browser as needing the app', () async {
+    extensions.result = () async =>
+        throw const BrowserUnavailableException('no UI');
+    expect((await handle())['needsApp'], isTrue);
+  });
+
+  test('parks a refresh that needs the app', () async {
+    late Map<String, Object?> sent;
+    final bridge = HttpRefreshBridge((message) => sent = message);
+    final refresh = bridge.refresh(_job);
+    bridge.receive({
+      'refreshId': sent['refreshId'],
+      'needsApp': true,
+      'retryable': true,
+      'error': 'no UI',
+    });
+    await expectLater(refresh, throwsA(isA<SourceNeedsAppException>()));
+  });
+
   test('reports user errors as final with their copy', () async {
     extensions.result = () async => throw const DownloadUserError(
       title: 'Download link expired',

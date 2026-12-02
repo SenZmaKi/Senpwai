@@ -10,7 +10,6 @@ import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/notifications/app_notification_service.dart';
 import 'package:senpwai/notifications/download_notification_bridge.dart';
 import 'package:senpwai/settings/settings.dart';
-import 'package:senpwai/tracking/notifications.dart';
 import 'package:senpwai/tracking/notifier.dart';
 import 'package:senpwai/ui/shared/anilist.dart';
 import 'package:senpwai/ui/shared/app_error_diagnostics.dart';
@@ -42,10 +41,7 @@ class AppPageNotifier extends Notifier<AppPage> {
   );
 
   @override
-  AppPage build() =>
-      PlatformDispatcher.instance.defaultRouteName == downloadsNotificationRoute
-      ? AppPage.downloads
-      : AppPage.home;
+  AppPage build() => AppPage.home;
 
   void setPage(AppPage page) {
     state = page;
@@ -232,23 +228,9 @@ class _AppRootState extends ConsumerState<_AppRoot> {
             ),
           );
     });
-    ref.listen(DownloadManagerNotifier.provider, (_, downloadState) {
-      unawaited(
-        ref
-            .read(TrackingNotifier.provider.notifier)
-            .handleDownloadState(downloadState),
-      );
-    });
-    ref.listen(
-      TrackingNotifier.provider.select((tracking) => tracking.latestEvent),
-      (_, event) {
-        if (event != null) unawaited(showTrackingNotification(event));
-      },
-    );
     final anilist = ref.watch(AnilistNotifier.provider);
     final currentPage = ref.watch(AppPageNotifier.provider);
     final usesBottomNavigation = !useVerticalNav(context);
-    ref.watch(TrackingSchedulerNotifier.provider);
     AppErrorDiagnostics.currentPage = currentPage.name;
 
     return PopScope(
@@ -300,6 +282,7 @@ class _AppRootState extends ConsumerState<_AppRoot> {
           item.status == DownloadQueueStatus.preparing ||
           item.status == DownloadQueueStatus.recovering ||
           item.status == DownloadQueueStatus.waiting ||
+          item.status == DownloadQueueStatus.waitingForApp ||
           item.status == DownloadQueueStatus.queued ||
           item.status == DownloadQueueStatus.downloading,
     );
@@ -365,6 +348,7 @@ class _AppRootState extends ConsumerState<_AppRoot> {
             DownloadQueueStatus.preparing ||
             DownloadQueueStatus.recovering ||
             DownloadQueueStatus.waiting ||
+            DownloadQueueStatus.waitingForApp ||
             DownloadQueueStatus.queued ||
             DownloadQueueStatus.downloading ||
             DownloadQueueStatus.seeding => true,

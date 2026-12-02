@@ -11,12 +11,12 @@ import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';
 import 'package:senpwai/extensions/extension_host.dart';
 import 'package:senpwai/settings/settings.dart';
+import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/shared/app_lifecycle.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/sources/shared/shared.dart';
 import 'package:senpwai/tracking/android_work_scheduler.dart';
-import 'package:senpwai/tracking/coordinator.dart';
 import 'package:senpwai/tracking/models.dart';
 import 'package:senpwai/tracking/repository.dart';
 import 'package:senpwai/tracking/scheduler.dart';
@@ -25,12 +25,8 @@ import 'package:senpwai/tracking/tracker.dart';
 
 final _log = Logger('senpwai.tracking.notifier');
 
-/// How long the UI waits for a background check to finish before running its
-/// own.
-const _headlessWait = Duration(minutes: 10);
-
-/// Exposes [TrackingService] to the UI and serves background runs that hand
-/// their check to it.
+/// Exposes [TrackingService] to the app, including scheduled checks that run
+/// with no UI.
 class TrackingNotifier extends Notifier<TrackingState> {
   static final provider = NotifierProvider<TrackingNotifier, TrackingState>(
     TrackingNotifier.new,
@@ -44,6 +40,10 @@ class TrackingNotifier extends Notifier<TrackingState> {
 
   /// A check found episodes it could not queue from the background.
   bool _hasDeferred = false;
+
+  /// A check needed the app's browser while no window was open, so some
+  /// sources weren't checked.
+  bool _missedBrowser = false;
 
   TrackingNotifier({this._tracker, this.repository});
 
@@ -65,13 +65,8 @@ class TrackingNotifier extends Notifier<TrackingState> {
       }
       state = next;
     });
-    final port = TrackingCoordinator.serveUi(
-      run: checkNow,
-      changed: service.reload,
-    );
     ref.onDispose(() {
       unawaited(subscription.cancel());
-      TrackingCoordinator.close(TrackingCoordinator.uiPortName, port);
       unawaited(service.dispose());
     });
     return service.current;
@@ -146,20 +141,24 @@ class TrackingNotifier extends Notifier<TrackingState> {
   Future<void> handleDownloadState(DownloadManagerState downloadState) =>
       _service.handleDownloadState(downloadState);
 
-  /// Runs a check here, after any background check finishes so the two
-  /// never overlap.
-  Future<void> checkNow() async {
+  /// Runs a check, or waits for the one already running.
+  Future<void> checkNow() {
+    if (_service.running case final running?) return running;
     _hasDeferred = false;
-    if (await TrackingCoordinator.awaitHeadless(timeout: _headlessWait)) {
-      await _service.reload();
-    }
-    await _service.checkNow();
+    final browser = BrowserTransportService.instance;
+    final misses = browser.unavailableRequests;
+    return _service.checkNow().whenComplete(() {
+      _missedBrowser = browser.unavailableRequests > misses;
+    });
   }
 
-  /// Queues what a background check could only announce, now that the app is
-  /// in the foreground and may start the download service.
+  /// Checks again, now that the app is in the foreground, if the last check
+  /// could only announce episodes (the download service couldn't start) or
+  /// missed sources that need the browser. Waits for a running check first,
+  /// since it may be one of those.
   Future<void> checkDeferred() async {
-    if (_hasDeferred) await checkNow();
+    await _service.running;
+    if (_hasDeferred || _missedBrowser) await checkNow();
   }
 }
 
@@ -169,12 +168,22 @@ class _ManagerTrackingDownloads implements TrackingDownloads {
   const _ManagerTrackingDownloads(this._ref);
 
   @override
-  Future<DownloadManagerState> snapshot() async =>
-      _ref.read(DownloadManagerNotifier.provider);
+  Future<DownloadManagerState> snapshot() =>
+      _ref.read(DownloadManagerNotifier.provider.notifier).snapshot();
 
   @override
-  Future<EnqueuedDownloadsResult> enqueueBatch(PreparedDownloadBatch batch) =>
-      _ref.read(DownloadManagerNotifier.provider.notifier).enqueueBatch(batch);
+  Future<EnqueuedDownloadsResult> enqueueBatch(PreparedDownloadBatch batch) {
+    if (Platform.isAndroid &&
+        !_ref.read(AppLifecycleNotifier.provider.notifier).isForeground &&
+        !_ref.read(AppSettingsNotifier.provider).anilist.backgroundDownloads) {
+      throw const DownloadServiceStartNotAllowed(
+        'Background downloads are turned off',
+      );
+    }
+    return _ref
+        .read(DownloadManagerNotifier.provider.notifier)
+        .enqueueBatch(batch);
+  }
 }
 
 /// Picks the platform's [TrackingScheduler] and keeps it in step with the

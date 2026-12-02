@@ -38,18 +38,14 @@ Extension isolate (extension_worker.dart):
               per extension) → resolvers and planners
               own GlobalDio, cookie jar and cache (network/extensions/…)
               RemoteBrowserTransport → WebView work on the UI isolate
-Download isolate (desktop) / Android foreground-service engine:
+Download isolate (downloads/isolate_runtime.dart):
               transfers and libtorrent; expired links → HttpRefreshBridge →
               UI isolate → ExtensionHost.refreshHttp
-Android WorkManager engine (tracking/worker.dart), per scheduled check:
-              hands the check to the UI engine when it is alive; otherwise
-              runs it with its own extension isolate (no browser) and queues
-              downloads in the service through DownloadServiceChannel
 ```
 
-On Android these are separate Flutter engines, so isolates can't be shared
-between them; [android-single-engine.md](android-single-engine.md) proposes
-collapsing them into one.
+Every platform runs these isolates in one Flutter engine. On Android the
+engine outlives the Activity, so tracker checks and link refreshes run while
+the app is closed; see [android-single-engine.md](android-single-engine.md).
 
 - `IsolateExtensionHost` spawns the worker lazily, restarts it after it dies,
   and sends a fresh `ExtensionWorkerSettings` snapshot with every call.
@@ -171,11 +167,13 @@ collapsing them into one.
 - **Torrent sources** must be written against our API. A Hayase or Seanime
   torrent-extension adapter could sit behind `TorrentSearch`. Streaming-only
   ecosystems (HLS) don't fit a downloader.
-- **Link refresh without a UI engine:** refreshing an expired link goes
-  through the UI engine. If Android destroyed the Activity, or a background
-  tracker check queued the download, the refresh fails as retryable after 2
-  minutes and the download waits until the app is opened. Would be fixed by
-  [android-single-engine.md](android-single-engine.md).
+- **Browser sources while the app is closed:** the WebViews need an
+  Android Activity. Without one, browser-routed requests fail as retryable
+  (`BrowserUnavailableException`). A link refresh that fails this way parks
+  its download as `waitingForApp` without using up retries, posts "Open
+  Senpwai to continue", and resumes when the browser host attaches. Tracker
+  searches on such sources fail for that check. `HeadlessInAppWebView` could
+  lift this.
 - **Local network downloads:** download URLs may only point at local or
   private addresses the manifest declares, but this is checked on the URL
   before connecting. A public hostname that resolves to a private address, or

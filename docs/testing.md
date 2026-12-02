@@ -31,3 +31,10 @@ flutter test --tags browser --run-skipped
 Loopback HTTP integration tests carry the `local-http` tag. They run normally
 in Linux CI but are skipped on Windows hosts where localhost traffic is
 intercepted before Dart's test server receives it.
+
+## Android background work
+
+Downloads with the app closed, scheduled tracker checks and the download
+service can only be checked on a device. The single-engine model and adb tips
+for those checks are in
+[android-single-engine.md](android-single-engine.md#device-testing-tips).

@@ -35,7 +35,8 @@ class DownloadStatusStyle {
         label: status.label,
       ),
       DownloadQueueStatus.queued ||
-      DownloadQueueStatus.waiting => DownloadStatusStyle(
+      DownloadQueueStatus.waiting ||
+      DownloadQueueStatus.waitingForApp => DownloadStatusStyle(
         color: palette.queued,
         icon: Icons.hourglass_empty_rounded,
         label: status.label,

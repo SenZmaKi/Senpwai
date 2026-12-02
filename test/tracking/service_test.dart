@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -25,36 +26,17 @@ void main() {
   });
   tearDown(() => folder.delete(recursive: true));
 
-  TrackingService service() => TrackingService(
-    readSettings: () => const AppSettings(),
-    downloads: _Downloads(),
-    repository: repository,
-    trackedAnime: [_tracked(1)],
-  );
-
-  test('changes apply on top of what another engine saved', () async {
-    final ui = service();
-    addTearDown(ui.dispose);
-    // A background run adds an anime the UI has not seen yet.
-    await repository.save([_tracked(1), _tracked(2)]);
-
-    await ui.updatePreferences(1, language: Language.english);
-
-    final saved = await repository.load();
-    expect(saved.map((item) => item.anilistId), [1, 2]);
-    expect(saved.first.language, Language.english);
-    expect(ui.current.trackedAnime.map((item) => item.anilistId), [1, 2]);
-  });
-
-  test('a check keeps preferences another engine saved meanwhile', () async {
-    final checkedAt = DateTime.utc(2026, 6);
-    final ui = TrackingService(
+  TrackingService checking({
+    required Future<int> Function(TrackingService service) onResolve,
+  }) {
+    late final TrackingService service;
+    service = TrackingService(
       readSettings: () => const AppSettings(),
       downloads: _Downloads(),
       repository: repository,
       trackedAnime: [_tracked(1)],
       tracker: AnimeTracker(
-        now: () => checkedAt,
+        now: () => DateTime.utc(2026, 6),
         loadAnime: (id) async => AnilistAnime(
           id: id,
           title: const AnilistTitle(romaji: 'Example'),
@@ -62,29 +44,46 @@ void main() {
           episodes: 12,
           genres: const [],
         ),
-        resolveLastEpisode: (_, _) async {
-          // The user changes a preference in another engine mid-check.
-          await repository.save([_tracked(1).copyWith(skipFillers: true)]);
-          return 2;
-        },
+        resolveLastEpisode: (_, _) => onResolve(service),
         prepareBatch: (_, _, _, _, _, _) => throw StateError('unexpected'),
       ),
     );
-    addTearDown(ui.dispose);
+    addTearDown(service.dispose);
+    return service;
+  }
 
-    await ui.checkNow();
+  test('a check keeps a preference changed while it ran', () async {
+    final tracking = checking(
+      onResolve: (service) async {
+        await service.updatePreferences(1, skipFillers: true);
+        return 2;
+      },
+    );
+
+    await tracking.checkNow();
 
     expect((await repository.load()).single.skipFillers, isTrue);
+    expect(tracking.current.trackedAnime.single.skipFillers, isTrue);
   });
 
-  test('reload picks up another engine\'s writes without saving', () async {
-    final ui = service();
-    addTearDown(ui.dispose);
-    await repository.save([_tracked(1), _tracked(2)]);
+  test('a check requested while one runs waits for it', () async {
+    final release = Completer<void>();
+    var resolves = 0;
+    final tracking = checking(
+      onResolve: (_) async {
+        resolves++;
+        await release.future;
+        return 2;
+      },
+    );
 
-    await ui.reload();
+    final first = tracking.checkNow();
+    final second = tracking.checkNow();
+    await Future<void>.delayed(Duration.zero);
+    release.complete();
+    await Future.wait([first, second]);
 
-    expect(ui.current.trackedAnime.map((item) => item.anilistId), [1, 2]);
+    expect(resolves, 1);
   });
 }
 

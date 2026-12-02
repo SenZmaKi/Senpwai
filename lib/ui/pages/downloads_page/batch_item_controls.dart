@@ -89,6 +89,7 @@ class _MetricsAndControls extends ConsumerWidget {
           ),
         if (item.status == DownloadQueueStatus.recovering ||
             item.status == DownloadQueueStatus.waiting ||
+            item.status == DownloadQueueStatus.waitingForApp ||
             item.status == DownloadQueueStatus.queued)
           DownloadActionIconButton(
             icon: Icons.pause_rounded,

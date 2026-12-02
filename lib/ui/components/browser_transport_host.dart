@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:senpwai/shared/android_engine.dart';
 import 'package:senpwai/shared/net/browser_transport/browser_transport.dart';
 import 'package:senpwai/ui/components/browser_verification/browser_verification_shell.dart';
 
@@ -17,17 +19,29 @@ class BrowserTransportHost extends StatefulWidget {
 class _BrowserTransportHostState extends State<BrowserTransportHost> {
   final _transport = BrowserTransportService.instance;
 
+  // The engine outlives Android's Activity, and WebViews need one.
+  final _activityAttached = Platform.isAndroid
+      ? AndroidEngine.instance.activityAttached
+      : null;
+
   @override
   void initState() {
     super.initState();
     _transport.addListener(_onTransportChanged);
+    _activityAttached?.addListener(_syncAttached);
+    _syncAttached();
   }
 
   @override
   void dispose() {
     _transport.removeListener(_onTransportChanged);
+    _activityAttached?.removeListener(_syncAttached);
+    _transport.setHostAttached(false);
     super.dispose();
   }
+
+  void _syncAttached() =>
+      _transport.setHostAttached(_activityAttached?.value ?? true);
 
   void _onTransportChanged() {
     if (mounted) setState(() {});

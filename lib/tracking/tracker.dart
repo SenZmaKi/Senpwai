@@ -6,7 +6,6 @@ import 'package:senpwai/anilist/client/unauthenticated.dart';
 import 'package:senpwai/anilist/enums.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
-import 'package:senpwai/downloads/download_service_channel.dart';
 import 'package:senpwai/downloads/filler_episodes.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/source_resolver.dart';

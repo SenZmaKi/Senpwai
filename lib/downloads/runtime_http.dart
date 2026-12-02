@@ -201,6 +201,21 @@ extension _RuntimeHttp on InProcessDownloadRuntime {
   }
 
   void _handleHttpFailure(String id, Object error, StackTrace stack) {
+    if (error is SourceNeedsAppException) {
+      // Retrying can't help until the browser is back; that isn't a failure.
+      _refreshRequired.add(id);
+      _updateItem(
+        id,
+        (i) => i.copyWith(
+          status: DownloadQueueStatus.waitingForApp,
+          bytesPerSecond: 0,
+          errorTitle: 'Open Senpwai to continue',
+          errorDescription:
+              'This source refreshes download links in the app\'s browser, which needs Senpwai open.',
+        ),
+      );
+      return;
+    }
     final job = _jobs[id] as PreparedHttpDownloadJob;
     final status = error is DioException ? error.response?.statusCode : null;
     final changed = error is DownloadResourceChangedException;

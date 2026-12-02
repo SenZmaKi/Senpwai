@@ -35,6 +35,10 @@ class HttpRefreshBridge {
     final done = _pending.remove(message['refreshId']);
     if (done == null || done.isCompleted) return;
     if (message['error'] != null) {
+      if (message['needsApp'] == true) {
+        done.completeError(const SourceNeedsAppException());
+        return;
+      }
       if (message['retryable'] == true) {
         done.completeError(
           TimeoutException('Source access is temporarily unavailable.'),
@@ -87,6 +91,7 @@ class HttpRefreshBridge {
         await ExtensionHost.instance.refreshHttp(job),
       );
     } on Object catch (e) {
+      result['needsApp'] = e is BrowserUnavailableException;
       result['retryable'] =
           e is TimeoutException ||
           e is BrowserUnavailableException ||

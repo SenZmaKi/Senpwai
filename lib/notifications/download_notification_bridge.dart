@@ -343,6 +343,7 @@ class _DownloadNotificationBridgeState
         break;
       case DownloadQueueStatus.recovering ||
           DownloadQueueStatus.waiting ||
+          DownloadQueueStatus.waitingForApp ||
           DownloadQueueStatus.preparing ||
           DownloadQueueStatus.queued ||
           DownloadQueueStatus.downloading ||

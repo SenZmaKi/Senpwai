@@ -99,6 +99,9 @@ class DownloadBatchSnapshot {
     if (items.any((i) => i.status == DownloadQueueStatus.waiting)) {
       return DownloadQueueStatus.waiting;
     }
+    if (items.any((i) => i.status == DownloadQueueStatus.waitingForApp)) {
+      return DownloadQueueStatus.waitingForApp;
+    }
     if (queuedCount > 0) return DownloadQueueStatus.queued;
     if (items.any((i) => i.status == DownloadQueueStatus.needsAction)) {
       return DownloadQueueStatus.needsAction;
@@ -123,6 +126,7 @@ class DownloadBatchSnapshot {
         (i) => [
           DownloadQueueStatus.recovering,
           DownloadQueueStatus.waiting,
+          DownloadQueueStatus.waitingForApp,
           DownloadQueueStatus.queued,
         ].contains(i.status),
       );

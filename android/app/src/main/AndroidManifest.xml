@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -51,12 +52,9 @@
             android:name="flutterEmbedding"
             android:value="2" />
         <service
-            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:name=".DownloadService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
-        <meta-data
-            android:name="com.senpwai.download_notification_icon"
-            android:resource="@drawable/ic_notification" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.update_provider"

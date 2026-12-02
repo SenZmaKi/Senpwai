@@ -13,19 +13,15 @@ import 'package:senpwai/tracking/tracker.dart';
 
 final _log = Logger('senpwai.tracking.service');
 
-/// The slice of the download runtime the tracker needs, so it can run against
-/// the UI's download manager or straight against the Android download service.
+/// The slice of the download manager the tracker needs.
 abstract interface class TrackingDownloads {
   Future<DownloadManagerState> snapshot();
 
   Future<EnqueuedDownloadsResult> enqueueBatch(PreparedDownloadBatch batch);
 }
 
-/// Owns tracked anime and runs tracker checks. Free of Riverpod so the UI and
-/// a background worker run the same logic.
-///
-/// The tracked anime file is the source of truth: every change re-reads it, so
-/// writes from another engine are never clobbered by a stale copy.
+/// Owns tracked anime and runs tracker checks. Changes are saved in order, and
+/// a check's results are merged so edits made while it ran win.
 class TrackingService {
   final AppSettings Function() readSettings;
   final TrackingDownloads downloads;
@@ -38,6 +34,7 @@ class TrackingService {
   TrackingState _state;
   Future<void> _commitTail = Future.value();
   int _commitRevision = 0;
+  Future<void>? _check;
 
   TrackingService({
     required this.readSettings,
@@ -176,9 +173,6 @@ class TrackingService {
     return next;
   });
 
-  /// Picks up changes another engine wrote to the tracked anime file.
-  Future<void> reload() => _commit((current) => current, save: false);
-
   Future<void> handleDownloadState(DownloadManagerState downloadState) async {
     final completionBatchIds = {
       for (final tracked in _state.trackedAnime)
@@ -221,12 +215,16 @@ class TrackingService {
     }
   }
 
-  Future<void> checkNow() async {
-    if (!_trackingEnabled ||
-        _state.checkInProgress ||
-        _state.trackedAnime.isEmpty) {
-      return;
-    }
+  /// The check in progress, if any.
+  Future<void>? get running => _check;
+
+  /// Checks tracked anime for new episodes. A call while a check runs waits
+  /// for that one instead of starting another.
+  Future<void> checkNow() =>
+      _check ??= _runCheck().whenComplete(() => _check = null);
+
+  Future<void> _runCheck() async {
+    if (!_trackingEnabled || _state.trackedAnime.isEmpty) return;
     final startedAt = DateTime.now();
     _current = _state.copyWith(
       checkInProgress: true,
@@ -319,17 +317,14 @@ class TrackingService {
 
   Future<void> _commit(
     List<TrackedAnime> Function(List<TrackedAnime> current) change, {
-    bool save = true,
     bool? checkInProgress,
     DateTime? lastCheckStartedAt,
     DateTime? lastCheckCompletedAt,
   }) {
-    // Reloads carry no user change, so they don't invalidate a running check.
-    if (save) _commitRevision++;
+    _commitRevision++;
     final operation = _commitTail.then((_) async {
-      final latest = await repository.load();
-      final next = List<TrackedAnime>.unmodifiable(change(latest));
-      if (save) await repository.save(next);
+      final next = List<TrackedAnime>.unmodifiable(change(_state.trackedAnime));
+      await repository.save(next);
       AppPersistence.trackedAnime = next;
       _current = _state.copyWith(
         trackedAnime: next,

@@ -177,6 +177,7 @@ String _eyebrowFor(DownloadQueueStatus status) => switch (status) {
   DownloadQueueStatus.preparing => 'PREPARING',
   DownloadQueueStatus.recovering => 'RESTORING',
   DownloadQueueStatus.waiting => 'WAITING TO RETRY',
+  DownloadQueueStatus.waitingForApp => 'WAITING FOR APP',
   DownloadQueueStatus.needsAction => 'NEEDS ATTENTION',
   DownloadQueueStatus.completed => 'COMPLETED',
   DownloadQueueStatus.failed => 'FAILED',

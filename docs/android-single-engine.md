@@ -1,145 +1,106 @@
 # Android: one long-lived engine
 
-Status: proposed, not started. Read this, `AGENTS.md`,
-[extensions.md](extensions.md) and [testing.md](testing.md) first.
+Status: implemented. Read with `AGENTS.md`, [extensions.md](extensions.md)
+and [testing.md](testing.md).
 
-## Problem
+## Model
 
-On Android, Senpwai runs up to three Flutter engines in one process. Dart
-isolates belong to the engine that spawned them, and engines can only talk
-through ports (`IsolateNameServer`) or plugin messaging.
-
-```
-UI engine (MainActivity)     Download service engine        WorkManager engine
- UI isolate                   (flutter_foreground_task)      (workmanager, per job)
- Extension isolate            transfers, libtorrent,         tracker check
- WebViews (browser)           notifications                  its own Extension isolate
-```
-
-Most of the cross-engine code exists only to stitch these back together:
-
-- `lib/downloads/android_foreground_runtime.dart` (~1,500 lines): a second
-  download runtime that lives in the service engine, plus the command and
-  state protocol with the UI.
-- `lib/downloads/download_service_channel.dart`: commands from other engines
-  to the service.
-- `lib/downloads/http_refresh_bridge.dart`: the service asks the UI to
-  refresh expired links, because only the UI engine has an extension runtime
-  during downloads. With no UI (the Activity was destroyed, or a background
-  tracker check queued the downloads) the refresh times out after 2 minutes
-  and the download stalls until the app is opened.
-- `lib/tracking/coordinator.dart` and `lib/tracking/worker.dart`: decide
-  whether the UI or the WorkManager engine runs a check, and keep them from
-  overlapping.
-- `lib/tracking/service.dart`: reloads and merges the tracked-anime file
-  because two engines write it. `JsonFileStore` needs per-engine temp names
-  for the same reason.
-
-Desktop doesn't have any of this: the UI isolate spawns the extension and
-download isolates in one group, and everything talks directly.
-
-## Target
-
-Make Android look like desktop. One Flutter engine, owned by the Android
-`Application` instead of the Activity, runs for the life of the process.
+Android runs exactly one Flutter engine per process, like desktop. The
+engine belongs to the process, not the Activity:
 
 ```
-┌────── Main engine (created by the Application, cached in FlutterEngineCache) ──────┐
-│  UI isolate ──spawn──▶ Extension isolate                                            │
-│      └─────spawn──▶ Download isolate ── refresh ──▶ Extension isolate (same group)  │
-│  tracker checks run here                                                            │
-└─────────────────────────────────────────────────────────────────────────────────────┘
-MainActivity        attaches and detaches its view to the cached engine
-Foreground service  Kotlin only: keeps the process alive and shows notifications
-WorkManager job     ensures the main engine is running and tells it to check
+Process
+├─ Main engine (SenpwaiEngine.kt, created by whoever needs it first)
+│   UI isolate ─▶ Extension isolate
+│              └▶ Download isolate ── refresh ──▶ UI isolate ─▶ Extension isolate
+│   AppCore: downloads, tracking, their notifications
+├─ MainActivity     shows the engine; destroying it leaves the engine running
+├─ DownloadService  Kotlin only: keeps the process alive while downloads run,
+│                   draws the progress notification, forwards its buttons
+└─ TrackerWorker    Kotlin only: starts the engine if needed, asks it to check,
+                    waits (WorkManager's 10 minute limit)
 ```
 
-- Android destroying the Activity no longer destroys the engine. The
-  foreground service keeps the process alive while downloads run.
-  `audio_service` uses the same pattern for background playback.
+- `lib/main.dart` starts `AppCore` (`lib/app_core.dart`) in a
+  `ProviderContainer`, then connects to the native side
+  (`lib/shared/android_engine.dart`). The UI is built with `runApp` only once
+  an Activity attaches, so a scheduled check on a dead process never builds
+  it.
 - Android uses the desktop download runtime (`lib/downloads/isolate_runtime.dart`).
-- Refresh, tracking and downloads share one extension runtime, so nothing
-  crosses engines.
-- The WebView browser still needs an attached Activity. Without one, browser
-  routed requests fail as retryable (`BrowserUnavailableException`), as they
-  do in background checks today.
+  Starting the download isolate resumes the saved queue, so on Android it
+  starts only once an Activity shows the app or the download service runs.
+  `lib/downloads/android_download_service.dart` makes that call, keeps the
+  service in the foreground while there are batches or an update download,
+  and renders its notification.
+- The download service and tracker job have no Dart of their own. Plugins
+  that start a background engine (`flutter_foreground_task`, `workmanager`,
+  `flutter_local_notifications` action buttons) aren't used for this.
+- Starting the service from the background needs the battery optimization
+  exemption on Android 12+. A background tracker check also needs the
+  "Download in background" setting
+  (`AppSettings.anilist.backgroundDownloads`); otherwise it only notifies,
+  and the episodes are queued when the app is next opened
+  (`TrackingEventKind.deferred`).
+- WebViews need an Activity. Without one, browser-routed requests fail as
+  retryable (`BrowserUnavailableException`) and open browser sessions close.
+  A link refresh that hits this parks the download as `waitingForApp`: it
+  doesn't hold the download service, a notification asks to open Senpwai,
+  and `DownloadManagerNotifier` resumes it once the browser host attaches.
+- After the Activity is destroyed, the UI isolate keeps its widget tree. It
+  isn't torn down: Flutter already empties the image cache under memory
+  pressure, and memory hasn't been measured to need more.
 
-## Expected deletions
+## Prototype findings
 
-- `android_foreground_runtime.dart`, except whatever notification logic moves
-  into the main engine (progress notification, pause/cancel actions, the
-  idle/terminal notification states).
-- `download_service_channel.dart`, `http_refresh_bridge.dart`, and the
-  `refreshHttp`/`httpRefreshed` handling in `isolate_runtime.dart`.
-- Most of `tracking/coordinator.dart` and `tracking/worker.dart`; the
-  WorkManager job becomes "start the engine if needed, ask it to check, wait".
-- The cross-engine reload/merge in `tracking/service.dart` (keep the merge
-  that protects edits made during a running check) and the "Link refresh
-  without a UI engine" limitation in `extensions.md`.
+A throwaway app (not in the repo) checked the native glue on an Android 16
+ColorOS device before the migration:
 
-Per `AGENTS.md`, refactor aggressively and don't keep the old path around.
+1. The engine survives the Activity: after `am stack remove`, timers, a
+   spawned isolate and isolate-to-isolate link refreshes kept running in the
+   same process. A notification tap attached a new Activity to it.
+2. A Kotlin `dataSync` service drives the notification: progress, and
+   pause/cancel buttons that round-trip through the engine.
+3. After a SIGKILL, a `CoroutineWorker` started the process, created the
+   engine, waited for Dart to be ready and ran the check in about 4 seconds.
+4. `main()` runs with no Activity; gating `runApp` on attach works, and the
+   UI built later shows state the headless run produced.
+5. Without the exemption, starting the service from the job fails with
+   `mAllowStartForeground false`; with it, the job starts the service and
+   downloads with no UI.
 
-## Prototype first
+## Differences from the original plan
 
-The risk is in the native glue. Before touching Dart, build a throwaway
-prototype that answers these on a real device (adb tips at the end):
-
-1. **Engine survives the Activity.** Create the engine in a custom
-   `Application`, register plugins on it, put it in `FlutterEngineCache`, and
-   have `MainActivity` use it (`provideFlutterEngine` /
-   `shouldDestroyEngineWithHost = false`). With a Kotlin foreground service
-   running, destroy the Activity (back out, "Don't keep activities", swipe
-   away) and confirm Dart timers and a spawned isolate keep running.
-2. **Foreground service without a Dart task.** Decide between a small Kotlin
-   service (data-sync type, already declared permissions in
-   `AndroidManifest.xml`) driven by a method channel, or our fork of
-   `flutter_foreground_task` (`flutter_foreground_task_progress`, owned by
-   us) if it can run without its own TaskHandler engine. Notification
-   progress and action buttons must keep working.
-3. **WorkManager reaches the engine.** When the process is dead, WorkManager
-   starts it; the Application then creates the main engine. Confirm the job
-   can wait for it and trigger a check (method channel from a native
-   `Worker`, or the `workmanager` plugin's Dart callback delegating through a
-   port as `TrackingCoordinator.runInUi` does today). The job must finish
-   within WorkManager's 10 minute limit.
-4. **Headless `main()`.** When the engine starts with no Activity, `main()`
-   runs without a view. Find what breaks (window manager, first-frame
-   callbacks, plugins that need an Activity such as file pickers and
-   permission prompts) and give startup a path that skips UI-only work.
-5. **Battery exemption.** Starting the foreground service from a background
-   job still needs the battery optimization exemption on Android 12+.
-   Keep the current behaviour: the "Download in background" setting
-   (`AppSettings.anilist.backgroundDownloads`) and the exemption both have
-   to allow it, otherwise the check only notifies and queues on next open
-   (`TrackingEventKind.deferred`).
-
-Write up what the prototype found before the real change.
-
-## Done when
-
-- Android and desktop share the download runtime and extension host wiring.
-- Expired links refresh while the app is closed (sources that need the
-  browser excepted).
-- Background tracker checks, notifications, pause/cancel from the
-  notification, resume after process death, and the "Download in background"
-  setting all still work, verified on a device.
-- `extensions.md` (Isolates, Limits) and `testing.md` describe the new model.
-- Analyzers are clean; tests run only when asked (see `AGENTS.md`).
+- `HttpRefreshBridge` stays. It carries refreshes from the download isolate
+  to the UI isolate, which owns the extension host; both now live in the same
+  engine, so the hop is never down. Talking to the extension isolate
+  directly would duplicate the host's protocol.
+- Tracker checks merge instead of overlapping: `TrackingService.checkNow`
+  joins a check already running, so the startup check and a scheduled one
+  share one run.
+- The legacy `senpwai.tracking` WorkManager job (registered by the removed
+  plugin) is cancelled when the schedule is next configured, which happens
+  on the next app start.
 
 ## Device testing tips
 
 - `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler
   com.senpwai.app <id>` starts the job, but WorkManager finishes periodic
-  work that isn't due without running Dart. To trigger a check on demand,
-  temporarily register a one-off task with a short `initialDelay`, and remove
-  it before committing.
+  work that isn't due without running it. To trigger a check on demand,
+  temporarily enqueue a `OneTimeWorkRequest` for `TrackerWorker` with a short
+  initial delay, and remove it before committing.
 - Simulate a swipe-away with `adb shell am stack remove <taskId>` (task id
-  from `dumpsys activity recents`).
+  from `dumpsys activity recents`). Simulate the low-memory killer with
+  `adb shell run-as com.senpwai.app kill -9 <pid>`; `am kill` refuses while
+  the app is the previous app, and `am force-stop` cancels WorkManager jobs.
 - Logs: `adb shell "run-as com.senpwai.app cat
-  files/SenpwaiData/logs/<file>"` with `senpwai.log` (UI, rewritten each
-  launch), `tracking-worker.log` and `downloads-foreground.log`.
+  files/SenpwaiData/logs/<file>"` with `senpwai.log` (main isolate,
+  appended across starts, including starts with no Activity) and
+  `downloads.log` (download isolate). `downloads-foreground.log` and
+  `tracking-worker.log` are left over from the multi-engine design.
 - Tracked anime: `files/SenpwaiData/settings/tracked_anime.json`.
   Notifications: `dumpsys notification --noredact`.
 - Toggle the battery exemption with `dumpsys deviceidle whitelist
   +com.senpwai.app` / `-com.senpwai.app`.
+- Some vendors (ColorOS) block `pm grant` over adb; grant permissions on the
+  device.
 - A concurrent `flutter run` force-stops and reinstalls the app mid-test.
