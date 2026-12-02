@@ -41,7 +41,15 @@ Extension isolate (extension_worker.dart):
 Download isolate (desktop) / Android foreground-service engine:
               transfers and libtorrent; expired links → HttpRefreshBridge →
               UI isolate → ExtensionHost.refreshHttp
+Android WorkManager engine (tracking/worker.dart), per scheduled check:
+              hands the check to the UI engine when it is alive; otherwise
+              runs it with its own extension isolate (no browser) and queues
+              downloads in the service through DownloadServiceChannel
 ```
+
+On Android these are separate Flutter engines, so isolates can't be shared
+between them; [android-single-engine.md](android-single-engine.md) proposes
+collapsing them into one.
 
 - `IsolateExtensionHost` spawns the worker lazily, restarts it after it dies,
   and sends a fresh `ExtensionWorkerSettings` snapshot with every call.
@@ -163,10 +171,18 @@ Download isolate (desktop) / Android foreground-service engine:
 - **Torrent sources** must be written against our API. A Hayase or Seanime
   torrent-extension adapter could sit behind `TorrentSearch`. Streaming-only
   ecosystems (HLS) don't fit a downloader.
-- **Tracking on Android:** the tracker runs in the UI isolate, so it only
-  checks while the app is open.
-- **Link refresh without a UI engine:** if Android destroys the Activity
-  mid-download, a refresh fails as retryable after 2 minutes.
+- **Link refresh without a UI engine:** refreshing an expired link goes
+  through the UI engine. If Android destroyed the Activity, or a background
+  tracker check queued the download, the refresh fails as retryable after 2
+  minutes and the download waits until the app is opened. Would be fixed by
+  [android-single-engine.md](android-single-engine.md).
+- **Local network downloads:** download URLs may only point at local or
+  private addresses the manifest declares, but this is checked on the URL
+  before connecting. A public hostname that resolves to a private address, or
+  a redirect to one, gets through. A real guard would have to check each
+  socket as it connects, and the HTTP/2 download adapter has no hook for
+  that. The risk is blind GETs to LAN devices by an extension the user
+  installed, so this was accepted.
 - **No migration:** settings, queue entries and tracked anime saved before
   sources became extensions don't carry over their old source choices. That
   was accepted.
