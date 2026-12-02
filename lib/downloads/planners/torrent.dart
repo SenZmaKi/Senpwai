@@ -8,6 +8,7 @@ import 'package:path/path.dart' as path;
 import 'package:senpwai/anilist/enums.dart';
 import 'package:senpwai/anilist/models.dart';
 import 'package:senpwai/anitomy/anitomy.dart' as anitomy_parser;
+import 'package:senpwai/downloads/planners/shared_torrents.dart';
 import 'package:senpwai/downloads/models.dart';
 import 'package:senpwai/downloads/torrent_network_settings.dart';
 import 'package:senpwai/downloads/torrent_search.dart';
@@ -217,7 +218,7 @@ class TorrentDownloadPlanner {
           onProgress: onProgress,
         );
         return PreparedDownloadBatch(
-          jobs: [seasonPlan.job, ...remaining.jobs],
+          jobs: mergeSharedTorrentJobs([seasonPlan.job, ...remaining.jobs]),
           notices: notices,
           torrentEpisodeIssues: remaining.torrentEpisodeIssues,
         );
@@ -242,7 +243,7 @@ class TorrentDownloadPlanner {
     }
 
     return PreparedDownloadBatch(
-      jobs: individualPlan.jobs,
+      jobs: mergeSharedTorrentJobs(individualPlan.jobs),
       notices: notices,
       torrentEpisodeIssues: individualPlan.torrentEpisodeIssues,
     );
