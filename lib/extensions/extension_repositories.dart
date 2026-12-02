@@ -12,7 +12,7 @@ import 'package:senpwai/extensions/js/js_prelude.dart';
 import 'package:senpwai/shared/net/capped_bytes.dart';
 import 'package:senpwai/shared/net/net_config.dart';
 
-// Implements docs/extension-repositories.md.
+// Implements docs/extensions/repositories.md.
 
 const repositoryIndexFormatVersion = 1;
 const _maxIndexBytes = 1024 * 1024;

@@ -6,10 +6,11 @@ from a repository they add. Read this before touching `lib/extensions/`,
 `lib/downloads/planners/`, `lib/downloads/source_resolver*` or the browser
 transport.
 
-- Writing extensions: [extension-api.md](extension-api.md), with TypeScript
-  declarations in [extension-api.d.ts](extension-api.d.ts). Keep both in sync
-  with `lib/extensions/js/js_prelude.dart`.
-- Publishing them: [extension-repositories.md](extension-repositories.md).
+- Writing extensions: [extensions/api.md](../extensions/api.md), with
+  TypeScript declarations in
+  [extensions/extension-api.d.ts](../extensions/extension-api.d.ts). Keep both
+  in sync with `lib/extensions/js/js_prelude.dart`.
+- Publishing them: [extensions/repositories.md](../extensions/repositories.md).
 - Starting a repository:
   [senpwai-extension-template](https://github.com/SenZmaKi/senpwai-extension-template),
   a template with example extensions and the extension test harness, which
@@ -45,7 +46,7 @@ Download isolate (downloads/isolate_runtime.dart):
 
 Every platform runs these isolates in one Flutter engine. On Android the
 engine outlives the Activity, so tracker checks and link refreshes run while
-the app is closed; see [android-single-engine.md](android-single-engine.md).
+the app is closed; see [android.md](android.md).
 
 - `IsolateExtensionHost` spawns the worker lazily, restarts it after it dies,
   and sends a fresh `ExtensionWorkerSettings` snapshot with every call.
@@ -184,12 +185,7 @@ the app is closed; see [android-single-engine.md](android-single-engine.md).
 - **No migration:** settings, queue entries and tracked anime saved before
   sources became extensions don't carry over their old source choices. That
   was accepted.
-- **History, releases, screenshots:** see
-  [dmca-hardening.md](dmca-hardening.md) for what's left before announcing.
 
 ## Working notes
 
-- Run the static analyzers first, and run tests only when asked. Format with
-  `dart format`.
 - WebView paths can't run under `flutter test`; verify them in the app.
-- `codex exec` needs `< /dev/null` or it hangs on stdin.

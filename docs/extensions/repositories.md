@@ -2,15 +2,16 @@
 
 Senpwai ships with no content sources. Users add an extension repository,
 then install the extensions it lists. This page is the protocol a repository
-must follow; [extension-api.md](extension-api.md) covers writing the
-extensions themselves. To start one, use
+must follow; the [extension API](api.md) covers writing the extensions
+themselves. To start one, use
 [senpwai-extension-template](https://github.com/SenZmaKi/senpwai-extension-template),
 which includes the index builder, example extensions and tests.
 
 ## Adding a repository
 
-The Add Extensions card (Settings → Extensions) adds a repository and installs
-every compatible extension it lists that isn't installed yet. A repository's
+The Add Extensions card (Settings → Sources & Search → Manage Extensions)
+adds a repository and installs every compatible extension it lists that isn't
+installed yet. A repository's
 card offers "Install all" when it lists more than one extension that isn't
 installed. Repositories come in two kinds:
 

@@ -3,7 +3,7 @@
 // Copy this file into an extension project and reference it from index.js
 // (`/// <reference path="./extension-api.d.ts" />`) or a tsconfig "files"
 // entry. It describes what lib/extensions/js/js_prelude.dart defines; see
-// docs/extension-api.md for the rules behind each field.
+// docs/extensions/api.md for the rules behind each field.
 
 /** Any value that survives JSON.stringify. */
 type Json =

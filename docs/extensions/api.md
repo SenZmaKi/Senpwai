@@ -5,7 +5,8 @@ Reference for writing Senpwai extensions. The implementation lives in
 `lib/extensions/js/js_prelude.dart`. For a working starting point, see
 [senpwai-extension-template](https://github.com/SenZmaKi/senpwai-extension-template).
 
-TypeScript declarations for everything below are in `docs/extension-api.d.ts`.
+TypeScript declarations for everything below are in
+[extension-api.d.ts](extension-api.d.ts).
 Copy it into an extension project, then either write TypeScript or add
 `// @ts-check` and `/// <reference path="./extension-api.d.ts" />` to
 `index.js` to get completion and type errors.

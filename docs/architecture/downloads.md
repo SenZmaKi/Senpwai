@@ -20,9 +20,10 @@ counts nor payload length authorize byte reuse.
   payload writes before recording their byte ranges. Lost uncommitted writes
   are downloaded again. Completed HTTP checkpoints precede final publication,
   allowing recovery across the rename/queue-save crash window.
-- Normal desktop exits await worker shutdown. Android's foreground worker can
-  outlive the UI and restores saved network settings before native startup.
-  Updating the app checkpoints downloads instead of cancelling them.
+- Normal desktop exits await worker shutdown. On Android the download isolate
+  keeps running in the long-lived engine after the Activity closes (see
+  [android.md](android.md)) and restores saved network settings before native
+  startup. Updating the app checkpoints downloads instead of cancelling them.
 
 ## Recovery policy
 
@@ -58,29 +59,9 @@ interaction produce “Needs attention”, preserve partial data, and expose Ret
 Pause/cancel invalidate stale refresh attempts. Failed callbacks cannot restart
 cancelled jobs. Cancellation is saved before deleting owned partial data.
 
-## Validation boundary
+## Limitations
 
-Static analysis is required. Runtime restart and source behavior remain separate
-claims and require explicit testing authorization under AGENTS.md.
-
-When authorized, validate:
-
-1. Torrent close/reopen and force termination with the original seed offline:
-   prove retained verified reads, selected files, renames and paused intent.
-2. HTTP multi-range interruption: prove byte-for-byte final content and unchanged
-   range geometry even if connection-count settings changed between launches.
-3. Expired signed URL: refresh the exact selection; changed URL/ETag/size causes
-   a clean byte restart, with no mixed representations.
-4. Weak/missing ETags, ignored ranges (`200`), `416`, truncated bodies, HTML gates,
-   changed encodings, damaged local blocks and missing/truncated partial files.
-5. Termination before/after checkpoint rename and final publication; corrupt queue
-   recovery, one damaged record among healthy jobs, disk-full and permissions.
-6. Pause/cancel during probe, local verification, refresh, backoff and publication;
-   reorder during recovery; no exceeded slots or stale writes.
-7. Android service restart/reattachment, persisted VPN/proxy policy before any
-   traffic, and UI-unavailable source refresh; update/restart retains jobs.
-
-Limitations: restart persistence cannot recover downloads created before this
-feature was installed. Some refreshed HTTP links require restarting bytes even
-when they serve the same episode. Source interaction still requires an available
-UI session; a background-only worker retains the job if it cannot obtain access.
+Some refreshed HTTP links require restarting bytes even when they serve the
+same episode. Sources that need the in-app browser can't refresh without a UI:
+on Android such a job is parked as `waitingForApp` and resumes when the app is
+opened.

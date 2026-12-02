@@ -70,12 +70,12 @@ class _SemaphoreLease {
 
 /// Limits the number of concurrent in-flight HTTP requests **per host**.
 ///
-/// The host limit is resolved per request, allowing a source directory update
-/// to move a host without rebuilding the Dio client.
+/// The host limit is resolved per request, allowing an extension update to
+/// change a host's limit without rebuilding the Dio client.
 ///
-/// Example — cap torrent.si at 5 concurrent requests:
+/// Example — cap example.com at 5 concurrent requests:
 /// ```dart
-/// ConcurrencyInterceptor((host) => host == 'torrent.si' ? 5 : null)
+/// ConcurrencyInterceptor((host) => host == 'example.com' ? 5 : null)
 /// ```
 class ConcurrencyInterceptor extends Interceptor {
   static const _semaphoreExtraKey = 'concurrency_semaphore';

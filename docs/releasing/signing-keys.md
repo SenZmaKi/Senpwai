@@ -13,7 +13,7 @@ encrypted GitHub Actions secrets in `SenZmaKi/Senpwai` and as generic-password
 entries in the maintainer's macOS login Keychain. Private values must never be
 committed, pasted into logs, or included in release artifacts.
 
-The public keys trusted by v3 clients, including the published betas, are:
+The public keys trusted by v3 clients are:
 
 | Trust domain | Public key |
 | --- | --- |
@@ -76,10 +76,9 @@ copy before removing the temporary file.
 
 ## Rotation
 
-Published v3 betas already contain installed trust roots. Preserve their signing
-keys when moving to stable. Do not replace an embedded public key and immediately
-start signing with its private half: existing clients would reject the new
-signature.
+Published releases already contain installed trust roots. Do not replace an
+embedded public key and immediately start signing with its private half:
+existing clients would reject the new signature.
 
 For a release-key rotation:
 

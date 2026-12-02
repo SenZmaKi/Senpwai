@@ -151,3 +151,6 @@ app.*.symbols
 
 # Local AniList OAuth credentials
 /anilist-creds
+
+# Local-only notes
+docs/dmca-hardening.md

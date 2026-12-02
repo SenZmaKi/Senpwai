@@ -69,8 +69,8 @@ repository by its owner and name, or any URL that serves an index.
 Extensions run in a sandboxed JavaScript engine and can only reach the hosts
 they declare. To write extensions or publish your own repository, start from
 the [extension template](https://github.com/SenZmaKi/senpwai-extension-template),
-then see the [extension API](docs/extension-api.md) and the
-[repository format](docs/extension-repositories.md).
+then see the [extension API](docs/extensions/api.md) and the
+[repository format](docs/extensions/repositories.md).
 
 ## Support
 
@@ -99,7 +99,7 @@ flutter run
 
 Use `flutter build apk`, `flutter build linux`, `flutter build macos`, or
 `flutter build windows` for a local build on a supported host. Release signing
-and packaging are handled by the [release workflow](docs/releasing.md).
+and packaging are handled by the [release workflow](docs/releasing/README.md).
 
 ## FAQ
 
@@ -142,8 +142,8 @@ repositories. See [Extensions](#extensions).
 
 - Open pull requests against `master` and run `flutter analyze` before submitting.
 - Keep Flutter changes in `lib/`; the website lives in `website/`.
-- See [release instructions](docs/releasing.md) and
-  [signing-key guidance](docs/signing-keys.md) for packaging changes.
+- See the [docs](docs/README.md) for architecture, testing and
+  [release instructions](docs/releasing/README.md).
 
 ## Legal Disclaimer
 
