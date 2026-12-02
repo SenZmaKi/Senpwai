@@ -18,7 +18,9 @@ const {
 
 const graph = { '@context': 'https://schema.org', '@graph': [...siteNodes, ...structuredData] };
 
-const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
+// build.format 'file' gives pathnames like /legal.html; canonical URLs drop the extension.
+const pathname = Astro.url.pathname.replace(/(index)?\.html$/, '');
+const canonicalUrl = Astro.site ? new URL(pathname, Astro.site) : undefined;
 const base = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
