@@ -520,12 +520,21 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.47.2
           cache: true
+
+      - name: Select the supported JDK for Flutter
+        run: flutter config --jdk-dir "$JAVA_HOME"
 
       - name: Apply nightly identity and branding
         if: needs.prepare.outputs.channel == 'nightly'
