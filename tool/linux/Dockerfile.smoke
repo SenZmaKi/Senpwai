@@ -1,0 +1,10 @@
+FROM ubuntu:24.04
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       xvfb xauth x11-utils dbus at-spi2-core libegl1 libgles2 libgl1-mesa-dri \
+    && rm -rf /var/lib/apt/lists/*
+# The virtual display and Mesa are OS graphics infrastructure, not app dependencies.
+# Deliberately omit GTK, libsecret, mpv, Ayatana, WPE and libtorrent packages.
+USER 1000:1000
+ENV HOME=/tmp/appimage-home
+ENTRYPOINT ["bash", "/tools/smoke-appimage.sh"]

@@ -376,7 +376,8 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            file libayatana-appindicator3-dev libgtk-3-dev libsecret-1-dev \
+            file glib-networking gsettings-desktop-schemas shared-mime-info hicolor-icon-theme \
+            libayatana-appindicator3-dev libgtk-3-dev libsecret-1-dev \
             libsoup-3.0-dev libwayland-dev pkg-config
 
       - name: Install pinned WPE SDK
@@ -469,9 +470,15 @@ jobs:
             'export WEBKIT_EXEC_PATH="$APPDIR/usr/libexec/wpe-webkit-2.0"' \
             'export WEBKIT_INJECTED_BUNDLE_PATH="$APPDIR/usr/bin/lib/wpe-webkit-2.0/injected-bundle"' \
             'export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"' \
+            'export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas"' \
+            'export GIO_MODULE_DIR="$APPDIR/usr/bin/lib/gio/modules"' \
+            'export GDK_PIXBUF_MODULEDIR="$APPDIR/usr/bin/lib/gdk-pixbuf-2.0/2.10.0/loaders"' \
+            'export GDK_PIXBUF_MODULE_FILE="$APPDIR/usr/bin/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"' \
             'exec "$APPDIR/usr/bin/senpwai" "$@"' \
             > "$app_dir/AppRun"
           chmod 755 "$app_dir/AppRun"
+
+          bash tool/linux/bundle-appimage.sh "$app_dir" "$APPIMAGE_ARCHITECTURE"
 
           curl --fail --location --retry 4 --retry-all-errors \
             "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${APPIMAGE_ARCHITECTURE}.AppImage" \

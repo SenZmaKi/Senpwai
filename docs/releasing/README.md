@@ -77,6 +77,20 @@ flag. Nightlies have their own tab; betas do not replace stable downloads.
 Keep the app and signer `pubspec.lock` files in Git; CI enforces them so
 scheduled builds do not silently select new dependency versions.
 
+## Offline preset fonts
+
+The built-in theme fonts are bundled in `assets/fonts/` so a fresh offline
+installation can render without downloading fonts or raising error toasts.
+`manifest.json` records the variants, source URLs, sizes and SHA-256 hashes from
+the locked `google_fonts` metadata; each family includes its OFL license.
+Custom Google Fonts selected by a user continue to use the existing fetch/cache
+behavior. Refresh the bundled variants when changing the theme presets.
+
+## Linux packaging
+
+See [AppImage packaging and clean Linux startup checks](../../tool/linux/README.md)
+for dependency collection, the graphics/glibc boundary and offline Docker checks.
+
 ## Secrets
 
 - Signing: see [signing-keys.md](signing-keys.md).

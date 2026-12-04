@@ -1,0 +1,593 @@
+{
+  "google_fonts_version": "6.3.3",
+  "fonts": [
+    {
+      "family": "Orbitron",
+      "weight": 400,
+      "file": "Orbitron-Regular.ttf",
+      "sha256": "a774a4b363014aa3291679941520090d74cd0037d32063197ee356b7da3560f3",
+      "bytes": 17728,
+      "url": "https://fonts.gstatic.com/s/a/a774a4b363014aa3291679941520090d74cd0037d32063197ee356b7da3560f3.ttf"
+    },
+    {
+      "family": "Orbitron",
+      "weight": 500,
+      "file": "Orbitron-Medium.ttf",
+      "sha256": "cfb4dfbc67171d3dba77d2bb56ccdfc8ae7910bfee821af5efba9e6f036f2f7a",
+      "bytes": 17776,
+      "url": "https://fonts.gstatic.com/s/a/cfb4dfbc67171d3dba77d2bb56ccdfc8ae7910bfee821af5efba9e6f036f2f7a.ttf"
+    },
+    {
+      "family": "Orbitron",
+      "weight": 600,
+      "file": "Orbitron-SemiBold.ttf",
+      "sha256": "e3f86bf536664f61ed844266b4e48312be08050d596a471d00191736e4a2a1e1",
+      "bytes": 17772,
+      "url": "https://fonts.gstatic.com/s/a/e3f86bf536664f61ed844266b4e48312be08050d596a471d00191736e4a2a1e1.ttf"
+    },
+    {
+      "family": "Orbitron",
+      "weight": 700,
+      "file": "Orbitron-Bold.ttf",
+      "sha256": "5c3fa971c5845c6ac9ea72144c267ceeb345f838bb0cc89e9ce62bde3189c033",
+      "bytes": 17684,
+      "url": "https://fonts.gstatic.com/s/a/5c3fa971c5845c6ac9ea72144c267ceeb345f838bb0cc89e9ce62bde3189c033.ttf"
+    },
+    {
+      "family": "Orbitron",
+      "weight": 800,
+      "file": "Orbitron-ExtraBold.ttf",
+      "sha256": "feb17e09e85423c53a36cce8fd761667ab5900432b30a4f2d8d75dc7bb6c0ce2",
+      "bytes": 17744,
+      "url": "https://fonts.gstatic.com/s/a/feb17e09e85423c53a36cce8fd761667ab5900432b30a4f2d8d75dc7bb6c0ce2.ttf"
+    },
+    {
+      "family": "Orbitron",
+      "weight": 900,
+      "file": "Orbitron-Black.ttf",
+      "sha256": "8295e5022201292b21cda417062667442262c23e7d3d5f61ca80e845e44a49a8",
+      "bytes": 16860,
+      "url": "https://fonts.gstatic.com/s/a/8295e5022201292b21cda417062667442262c23e7d3d5f61ca80e845e44a49a8.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 100,
+      "file": "Exo2-Thin.ttf",
+      "sha256": "6da67e349af29b457c0a3a988a4001384c85d362264b784070a5fc93415d08f4",
+      "bytes": 124816,
+      "url": "https://fonts.gstatic.com/s/a/6da67e349af29b457c0a3a988a4001384c85d362264b784070a5fc93415d08f4.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 200,
+      "file": "Exo2-ExtraLight.ttf",
+      "sha256": "2e490f83f339927c56e2b3e8162bae38a767b81b3332acb9cd2d0d3abaaf0c70",
+      "bytes": 125048,
+      "url": "https://fonts.gstatic.com/s/a/2e490f83f339927c56e2b3e8162bae38a767b81b3332acb9cd2d0d3abaaf0c70.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 300,
+      "file": "Exo2-Light.ttf",
+      "sha256": "73689ed8fa0e3731c99e8c70019d31348bcb6d4a0c92bbb95737d72a9a2a514f",
+      "bytes": 125068,
+      "url": "https://fonts.gstatic.com/s/a/73689ed8fa0e3731c99e8c70019d31348bcb6d4a0c92bbb95737d72a9a2a514f.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 400,
+      "file": "Exo2-Regular.ttf",
+      "sha256": "d40384c64c9929b96a3908d20eb38e019d32a75810cfb3695d868eb6b103f38d",
+      "bytes": 125056,
+      "url": "https://fonts.gstatic.com/s/a/d40384c64c9929b96a3908d20eb38e019d32a75810cfb3695d868eb6b103f38d.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 500,
+      "file": "Exo2-Medium.ttf",
+      "sha256": "9569393e4fb27c674ccbe76dfdf79ae699d0e2a5b39da09f0c8e439a1546a4af",
+      "bytes": 125152,
+      "url": "https://fonts.gstatic.com/s/a/9569393e4fb27c674ccbe76dfdf79ae699d0e2a5b39da09f0c8e439a1546a4af.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 600,
+      "file": "Exo2-SemiBold.ttf",
+      "sha256": "d2709d298589f56f9bdc49e9d975b059356477484e3390524c11423d92e3c14a",
+      "bytes": 125188,
+      "url": "https://fonts.gstatic.com/s/a/d2709d298589f56f9bdc49e9d975b059356477484e3390524c11423d92e3c14a.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 700,
+      "file": "Exo2-Bold.ttf",
+      "sha256": "a1d998b767e12260d03971bf35a53ac86c15e84d7c7002132ae91be402be08d1",
+      "bytes": 127524,
+      "url": "https://fonts.gstatic.com/s/a/a1d998b767e12260d03971bf35a53ac86c15e84d7c7002132ae91be402be08d1.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 800,
+      "file": "Exo2-ExtraBold.ttf",
+      "sha256": "1cd11ffbb4fd893273d8103b9cad127659d3babf23290c7d784846d82e8e6838",
+      "bytes": 127592,
+      "url": "https://fonts.gstatic.com/s/a/1cd11ffbb4fd893273d8103b9cad127659d3babf23290c7d784846d82e8e6838.ttf"
+    },
+    {
+      "family": "Exo2",
+      "weight": 900,
+      "file": "Exo2-Black.ttf",
+      "sha256": "e8d88186d114ab735ff45caf0fb77957afa7c62152ab56e712dad2f1156a4b16",
+      "bytes": 127452,
+      "url": "https://fonts.gstatic.com/s/a/e8d88186d114ab735ff45caf0fb77957afa7c62152ab56e712dad2f1156a4b16.ttf"
+    },
+    {
+      "family": "Baloo2",
+      "weight": 400,
+      "file": "Baloo2-Regular.ttf",
+      "sha256": "fea39bbc0034c9d19bbe216022ff35f730f708d2f6c8b2460160b6e92a4a3e0e",
+      "bytes": 417824,
+      "url": "https://fonts.gstatic.com/s/a/fea39bbc0034c9d19bbe216022ff35f730f708d2f6c8b2460160b6e92a4a3e0e.ttf"
+    },
+    {
+      "family": "Baloo2",
+      "weight": 500,
+      "file": "Baloo2-Medium.ttf",
+      "sha256": "a61c6e6a2a4dbf5661ab84af2f04cd94bb23a55deddadd14df22e0b7658d63ed",
+      "bytes": 418140,
+      "url": "https://fonts.gstatic.com/s/a/a61c6e6a2a4dbf5661ab84af2f04cd94bb23a55deddadd14df22e0b7658d63ed.ttf"
+    },
+    {
+      "family": "Baloo2",
+      "weight": 600,
+      "file": "Baloo2-SemiBold.ttf",
+      "sha256": "6e183273b09ace60f0265257f3a2f015fc46d5226fd729b724ce17648ff1010a",
+      "bytes": 418064,
+      "url": "https://fonts.gstatic.com/s/a/6e183273b09ace60f0265257f3a2f015fc46d5226fd729b724ce17648ff1010a.ttf"
+    },
+    {
+      "family": "Baloo2",
+      "weight": 700,
+      "file": "Baloo2-Bold.ttf",
+      "sha256": "291dcfb1305552ec2a8b0bcff09b55a2fcd6d554b7c6f04cb06c733e1ba86780",
+      "bytes": 417936,
+      "url": "https://fonts.gstatic.com/s/a/291dcfb1305552ec2a8b0bcff09b55a2fcd6d554b7c6f04cb06c733e1ba86780.ttf"
+    },
+    {
+      "family": "Baloo2",
+      "weight": 800,
+      "file": "Baloo2-ExtraBold.ttf",
+      "sha256": "1c09ea368c8ca30d51aab28b64beba3a49fb0632e2cd8a978b7c84f500d5445b",
+      "bytes": 417540,
+      "url": "https://fonts.gstatic.com/s/a/1c09ea368c8ca30d51aab28b64beba3a49fb0632e2cd8a978b7c84f500d5445b.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 200,
+      "file": "NunitoSans-ExtraLight.ttf",
+      "sha256": "a5c5ada6ef95cf1c13032cdd482d1b5b9117898ed48e6e6251cc409409bfb531",
+      "bytes": 106596,
+      "url": "https://fonts.gstatic.com/s/a/a5c5ada6ef95cf1c13032cdd482d1b5b9117898ed48e6e6251cc409409bfb531.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 300,
+      "file": "NunitoSans-Light.ttf",
+      "sha256": "ec5dcab16249c6f62ad7636785d7efa6eab623110bcc9692a35b23c0dee43e99",
+      "bytes": 106732,
+      "url": "https://fonts.gstatic.com/s/a/ec5dcab16249c6f62ad7636785d7efa6eab623110bcc9692a35b23c0dee43e99.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 400,
+      "file": "NunitoSans-Regular.ttf",
+      "sha256": "1563a052d1d6552b3b802f10aa4efb3208d7fc91c701b61dbe1edb0548c1c1fa",
+      "bytes": 106736,
+      "url": "https://fonts.gstatic.com/s/a/1563a052d1d6552b3b802f10aa4efb3208d7fc91c701b61dbe1edb0548c1c1fa.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 500,
+      "file": "NunitoSans-Medium.ttf",
+      "sha256": "1f794d51704fe75cd5d5fd0d3c8d96d719f5fd2326479b865c6124f0e13bee17",
+      "bytes": 106812,
+      "url": "https://fonts.gstatic.com/s/a/1f794d51704fe75cd5d5fd0d3c8d96d719f5fd2326479b865c6124f0e13bee17.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 600,
+      "file": "NunitoSans-SemiBold.ttf",
+      "sha256": "94bbbb4ad81df4d26a044fcd34bd878ec319798c7f45882f83e19bc6e2ec5228",
+      "bytes": 106844,
+      "url": "https://fonts.gstatic.com/s/a/94bbbb4ad81df4d26a044fcd34bd878ec319798c7f45882f83e19bc6e2ec5228.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 700,
+      "file": "NunitoSans-Bold.ttf",
+      "sha256": "24cd7544420c66af7de45de56c6d14cbc4bf01c7aaf352666a4669a64acbfc44",
+      "bytes": 106828,
+      "url": "https://fonts.gstatic.com/s/a/24cd7544420c66af7de45de56c6d14cbc4bf01c7aaf352666a4669a64acbfc44.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 800,
+      "file": "NunitoSans-ExtraBold.ttf",
+      "sha256": "e4a6a8295fe3163bf8c5fcbed4dbf83ad774d4996abd0d73a4c72539ba3ea519",
+      "bytes": 106816,
+      "url": "https://fonts.gstatic.com/s/a/e4a6a8295fe3163bf8c5fcbed4dbf83ad774d4996abd0d73a4c72539ba3ea519.ttf"
+    },
+    {
+      "family": "NunitoSans",
+      "weight": 900,
+      "file": "NunitoSans-Black.ttf",
+      "sha256": "3f0464ef61461f7f4a40cde4f3f8c89d3050330519ef1fb01eeb3fd14246ee73",
+      "bytes": 106796,
+      "url": "https://fonts.gstatic.com/s/a/3f0464ef61461f7f4a40cde4f3f8c89d3050330519ef1fb01eeb3fd14246ee73.ttf"
+    },
+    {
+      "family": "Cinzel",
+      "weight": 400,
+      "file": "Cinzel-Regular.ttf",
+      "sha256": "d7eb6a99c049803a57bd595b60530dbcc099bc9591b73b85aa291a35e5e3be7a",
+      "bytes": 45860,
+      "url": "https://fonts.gstatic.com/s/a/d7eb6a99c049803a57bd595b60530dbcc099bc9591b73b85aa291a35e5e3be7a.ttf"
+    },
+    {
+      "family": "Cinzel",
+      "weight": 500,
+      "file": "Cinzel-Medium.ttf",
+      "sha256": "678d865f38db21b8b49f8abfdb0cc937f318d478582ed5f8b9eab65d7d39aad7",
+      "bytes": 46024,
+      "url": "https://fonts.gstatic.com/s/a/678d865f38db21b8b49f8abfdb0cc937f318d478582ed5f8b9eab65d7d39aad7.ttf"
+    },
+    {
+      "family": "Cinzel",
+      "weight": 600,
+      "file": "Cinzel-SemiBold.ttf",
+      "sha256": "26a21300a30d57cb78b75e0cce87a084d6875182c3fdb6f3e4a9e779235fdf8b",
+      "bytes": 46092,
+      "url": "https://fonts.gstatic.com/s/a/26a21300a30d57cb78b75e0cce87a084d6875182c3fdb6f3e4a9e779235fdf8b.ttf"
+    },
+    {
+      "family": "Cinzel",
+      "weight": 700,
+      "file": "Cinzel-Bold.ttf",
+      "sha256": "5116c82d51806846237433e14db46aac284a0a8fa99fb7e8a3cb63d0b524572c",
+      "bytes": 46092,
+      "url": "https://fonts.gstatic.com/s/a/5116c82d51806846237433e14db46aac284a0a8fa99fb7e8a3cb63d0b524572c.ttf"
+    },
+    {
+      "family": "Cinzel",
+      "weight": 800,
+      "file": "Cinzel-ExtraBold.ttf",
+      "sha256": "1b1b141ff3ba1b57d8569ee2e92fb981aa1cb85946146c3f39ff33b355762535",
+      "bytes": 46172,
+      "url": "https://fonts.gstatic.com/s/a/1b1b141ff3ba1b57d8569ee2e92fb981aa1cb85946146c3f39ff33b355762535.ttf"
+    },
+    {
+      "family": "Cinzel",
+      "weight": 900,
+      "file": "Cinzel-Black.ttf",
+      "sha256": "b0c5cb6eaf8b8d2e469787e4a02850cb0179adb60efb8274881ec91b6d47e633",
+      "bytes": 46168,
+      "url": "https://fonts.gstatic.com/s/a/b0c5cb6eaf8b8d2e469787e4a02850cb0179adb60efb8274881ec91b6d47e633.ttf"
+    },
+    {
+      "family": "CrimsonText",
+      "weight": 400,
+      "file": "CrimsonText-Regular.ttf",
+      "sha256": "72cb26f7c1b23386474070900c55abd2018f9ea59dde059487189c0925a08253",
+      "bytes": 73596,
+      "url": "https://fonts.gstatic.com/s/a/72cb26f7c1b23386474070900c55abd2018f9ea59dde059487189c0925a08253.ttf"
+    },
+    {
+      "family": "CrimsonText",
+      "weight": 600,
+      "file": "CrimsonText-SemiBold.ttf",
+      "sha256": "1050dd76cf0efc5d56f724d78a3b9a4c8a7c5c697d6137013eedb2112c726fd6",
+      "bytes": 73616,
+      "url": "https://fonts.gstatic.com/s/a/1050dd76cf0efc5d56f724d78a3b9a4c8a7c5c697d6137013eedb2112c726fd6.ttf"
+    },
+    {
+      "family": "CrimsonText",
+      "weight": 700,
+      "file": "CrimsonText-Bold.ttf",
+      "sha256": "13ce1fca3c0d0c2bf81f0907c0cc62032ba5cfb6f73f571515f3de2e75c1e853",
+      "bytes": 72944,
+      "url": "https://fonts.gstatic.com/s/a/13ce1fca3c0d0c2bf81f0907c0cc62032ba5cfb6f73f571515f3de2e75c1e853.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 100,
+      "file": "Sora-Thin.ttf",
+      "sha256": "27f75ce32aff114fb894f8f8755f753e5196bfee34ea57bf956cbd3e3b32a7ff",
+      "bytes": 46164,
+      "url": "https://fonts.gstatic.com/s/a/27f75ce32aff114fb894f8f8755f753e5196bfee34ea57bf956cbd3e3b32a7ff.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 200,
+      "file": "Sora-ExtraLight.ttf",
+      "sha256": "4befa6134e5912ca811652cded40d52d0098f818dca3c3937ca96c4099c6587c",
+      "bytes": 46272,
+      "url": "https://fonts.gstatic.com/s/a/4befa6134e5912ca811652cded40d52d0098f818dca3c3937ca96c4099c6587c.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 300,
+      "file": "Sora-Light.ttf",
+      "sha256": "65f32c01ae689a9225e5d2775edcf71f044c9e4d4ba2e2080580ac751c8ad4eb",
+      "bytes": 46216,
+      "url": "https://fonts.gstatic.com/s/a/65f32c01ae689a9225e5d2775edcf71f044c9e4d4ba2e2080580ac751c8ad4eb.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 400,
+      "file": "Sora-Regular.ttf",
+      "sha256": "d90ca64b1c75f1436fd2580cb582f0eb6cf6826b118fcb8802db4fae2eb43d07",
+      "bytes": 46016,
+      "url": "https://fonts.gstatic.com/s/a/d90ca64b1c75f1436fd2580cb582f0eb6cf6826b118fcb8802db4fae2eb43d07.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 500,
+      "file": "Sora-Medium.ttf",
+      "sha256": "612df8ed44c3d7deb57fe1050ca106a004470c7a9267111fe79d07cae14a5b23",
+      "bytes": 46112,
+      "url": "https://fonts.gstatic.com/s/a/612df8ed44c3d7deb57fe1050ca106a004470c7a9267111fe79d07cae14a5b23.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 600,
+      "file": "Sora-SemiBold.ttf",
+      "sha256": "33bb28b314da8acd3950f7079a62da19e594138823a1d2ed4f8dba904005d007",
+      "bytes": 46192,
+      "url": "https://fonts.gstatic.com/s/a/33bb28b314da8acd3950f7079a62da19e594138823a1d2ed4f8dba904005d007.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 700,
+      "file": "Sora-Bold.ttf",
+      "sha256": "09087487d0a1e4d97c3f70f861d90045098d713c88f06de88585981810d20b72",
+      "bytes": 46128,
+      "url": "https://fonts.gstatic.com/s/a/09087487d0a1e4d97c3f70f861d90045098d713c88f06de88585981810d20b72.ttf"
+    },
+    {
+      "family": "Sora",
+      "weight": 800,
+      "file": "Sora-ExtraBold.ttf",
+      "sha256": "50abbbf9b5dcbbfa8b487a8f87fccf54cb461c4ea5d16fd6c65edc72c4c6af5c",
+      "bytes": 46204,
+      "url": "https://fonts.gstatic.com/s/a/50abbbf9b5dcbbfa8b487a8f87fccf54cb461c4ea5d16fd6c65edc72c4c6af5c.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 100,
+      "file": "DMSans-Thin.ttf",
+      "sha256": "406267e16427fc2047ff3d97e0b456c768b4312a506003a71dc3b4ae7c643894",
+      "bytes": 48268,
+      "url": "https://fonts.gstatic.com/s/a/406267e16427fc2047ff3d97e0b456c768b4312a506003a71dc3b4ae7c643894.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 200,
+      "file": "DMSans-ExtraLight.ttf",
+      "sha256": "cc9823747856eedc849e1ba69e8bfff4cad74855a8367c54e0e1d3b0960ebac8",
+      "bytes": 48332,
+      "url": "https://fonts.gstatic.com/s/a/cc9823747856eedc849e1ba69e8bfff4cad74855a8367c54e0e1d3b0960ebac8.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 300,
+      "file": "DMSans-Light.ttf",
+      "sha256": "085c8cb749d718ed2e3a0b4d66434f56452ce665bce80a72cf0bfa54d3b1b483",
+      "bytes": 48272,
+      "url": "https://fonts.gstatic.com/s/a/085c8cb749d718ed2e3a0b4d66434f56452ce665bce80a72cf0bfa54d3b1b483.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 400,
+      "file": "DMSans-Regular.ttf",
+      "sha256": "2dbeb0e218984395ccb1b649dbe39bfecf9da420bf69fdc2da2860c2c9dc3324",
+      "bytes": 48260,
+      "url": "https://fonts.gstatic.com/s/a/2dbeb0e218984395ccb1b649dbe39bfecf9da420bf69fdc2da2860c2c9dc3324.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 500,
+      "file": "DMSans-Medium.ttf",
+      "sha256": "cd8be6a6d9a5579d829e3f4902d7d9acdaa01230bac60a024764c13afc6a049c",
+      "bytes": 48284,
+      "url": "https://fonts.gstatic.com/s/a/cd8be6a6d9a5579d829e3f4902d7d9acdaa01230bac60a024764c13afc6a049c.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 600,
+      "file": "DMSans-SemiBold.ttf",
+      "sha256": "b0a9fe8b3a029cfaf00e31437c32a57e8adead3cade26ad1c6637a4908f4278e",
+      "bytes": 48256,
+      "url": "https://fonts.gstatic.com/s/a/b0a9fe8b3a029cfaf00e31437c32a57e8adead3cade26ad1c6637a4908f4278e.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 700,
+      "file": "DMSans-Bold.ttf",
+      "sha256": "9909c4fcfbfe7b2c4a658b8d74eeb3ed38401a31cd4a3854546369c174f41440",
+      "bytes": 48176,
+      "url": "https://fonts.gstatic.com/s/a/9909c4fcfbfe7b2c4a658b8d74eeb3ed38401a31cd4a3854546369c174f41440.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 800,
+      "file": "DMSans-ExtraBold.ttf",
+      "sha256": "403fb5b03e3e5b7a72e21c57e77deca1b7d36eae14cbc805b543d681b5921c60",
+      "bytes": 48248,
+      "url": "https://fonts.gstatic.com/s/a/403fb5b03e3e5b7a72e21c57e77deca1b7d36eae14cbc805b543d681b5921c60.ttf"
+    },
+    {
+      "family": "DMSans",
+      "weight": 900,
+      "file": "DMSans-Black.ttf",
+      "sha256": "50661f844955343589afe31ff2118d8b32f5484a44313536d2ed776e0d823490",
+      "bytes": 48272,
+      "url": "https://fonts.gstatic.com/s/a/50661f844955343589afe31ff2118d8b32f5484a44313536d2ed776e0d823490.ttf"
+    },
+    {
+      "family": "Quicksand",
+      "weight": 300,
+      "file": "Quicksand-Light.ttf",
+      "sha256": "d17360111663672d1b0533ecc2eee58823f6265adf0285c4c0427e8a1b225853",
+      "bytes": 72940,
+      "url": "https://fonts.gstatic.com/s/a/d17360111663672d1b0533ecc2eee58823f6265adf0285c4c0427e8a1b225853.ttf"
+    },
+    {
+      "family": "Quicksand",
+      "weight": 400,
+      "file": "Quicksand-Regular.ttf",
+      "sha256": "d48e181f1998252c3a7fb7a0b202a93cd15590ebc636c58dc17f5cc6000ac314",
+      "bytes": 73200,
+      "url": "https://fonts.gstatic.com/s/a/d48e181f1998252c3a7fb7a0b202a93cd15590ebc636c58dc17f5cc6000ac314.ttf"
+    },
+    {
+      "family": "Quicksand",
+      "weight": 500,
+      "file": "Quicksand-Medium.ttf",
+      "sha256": "4770e82259aea519d83a539f71ba4c29fca2994295249694fd929ac60f10a97b",
+      "bytes": 73208,
+      "url": "https://fonts.gstatic.com/s/a/4770e82259aea519d83a539f71ba4c29fca2994295249694fd929ac60f10a97b.ttf"
+    },
+    {
+      "family": "Quicksand",
+      "weight": 600,
+      "file": "Quicksand-SemiBold.ttf",
+      "sha256": "0984d7438bf851acb6f55fa02c860414907543dfe2a9229f9c24e1c6e25f8fea",
+      "bytes": 73116,
+      "url": "https://fonts.gstatic.com/s/a/0984d7438bf851acb6f55fa02c860414907543dfe2a9229f9c24e1c6e25f8fea.ttf"
+    },
+    {
+      "family": "Quicksand",
+      "weight": 700,
+      "file": "Quicksand-Bold.ttf",
+      "sha256": "1a693fb78c1624ba780e833d6e40a6f2cd6355b39e30011e63bcd00c70fda8e8",
+      "bytes": 72892,
+      "url": "https://fonts.gstatic.com/s/a/1a693fb78c1624ba780e833d6e40a6f2cd6355b39e30011e63bcd00c70fda8e8.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 200,
+      "file": "Nunito-ExtraLight.ttf",
+      "sha256": "06ea05ce6bbb031a0e5372ddeb2957d1afa96244550a5a392c1f7c8107a0f4a4",
+      "bytes": 125388,
+      "url": "https://fonts.gstatic.com/s/a/06ea05ce6bbb031a0e5372ddeb2957d1afa96244550a5a392c1f7c8107a0f4a4.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 300,
+      "file": "Nunito-Light.ttf",
+      "sha256": "8d32053d727702a77e28b4104b53fb30333f146ef22ed73ebae6a509f94d885c",
+      "bytes": 125540,
+      "url": "https://fonts.gstatic.com/s/a/8d32053d727702a77e28b4104b53fb30333f146ef22ed73ebae6a509f94d885c.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 400,
+      "file": "Nunito-Regular.ttf",
+      "sha256": "6f96017e762896b4cf3c2db345d41d7a72a3720a95698c3cd47020bf433db435",
+      "bytes": 125504,
+      "url": "https://fonts.gstatic.com/s/a/6f96017e762896b4cf3c2db345d41d7a72a3720a95698c3cd47020bf433db435.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 500,
+      "file": "Nunito-Medium.ttf",
+      "sha256": "1f6452d3509db129d3468088c1c952f1a844b6dc865703a09595fc53700a6251",
+      "bytes": 125628,
+      "url": "https://fonts.gstatic.com/s/a/1f6452d3509db129d3468088c1c952f1a844b6dc865703a09595fc53700a6251.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 600,
+      "file": "Nunito-SemiBold.ttf",
+      "sha256": "f165190d31319dc6384c83fdd014ed983630541b21d005b5caadf1d74fbd513d",
+      "bytes": 125512,
+      "url": "https://fonts.gstatic.com/s/a/f165190d31319dc6384c83fdd014ed983630541b21d005b5caadf1d74fbd513d.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 700,
+      "file": "Nunito-Bold.ttf",
+      "sha256": "8148a236e4127dad38346ce596c544389aa2fdaaa9f311e589741de30d25ddb8",
+      "bytes": 125440,
+      "url": "https://fonts.gstatic.com/s/a/8148a236e4127dad38346ce596c544389aa2fdaaa9f311e589741de30d25ddb8.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 800,
+      "file": "Nunito-ExtraBold.ttf",
+      "sha256": "43364ac2d05d1033b5e255ce77e4d84d2f6467bfadb5e5985ca4e688949e73bf",
+      "bytes": 125392,
+      "url": "https://fonts.gstatic.com/s/a/43364ac2d05d1033b5e255ce77e4d84d2f6467bfadb5e5985ca4e688949e73bf.ttf"
+    },
+    {
+      "family": "Nunito",
+      "weight": 900,
+      "file": "Nunito-Black.ttf",
+      "sha256": "a5ddd59da28c281984ae3bd12aa3b9af3b204e61156e50f1108d5fcf71aa5665",
+      "bytes": 125352,
+      "url": "https://fonts.gstatic.com/s/a/a5ddd59da28c281984ae3bd12aa3b9af3b204e61156e50f1108d5fcf71aa5665.ttf"
+    }
+  ],
+  "licenses": [
+    {
+      "family": "Orbitron",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/orbitron/OFL.txt",
+      "file": "Orbitron-OFL.txt"
+    },
+    {
+      "family": "Exo2",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/exo2/OFL.txt",
+      "file": "Exo2-OFL.txt"
+    },
+    {
+      "family": "Baloo2",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/OFL.txt",
+      "file": "Baloo2-OFL.txt"
+    },
+    {
+      "family": "NunitoSans",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/nunitosans/OFL.txt",
+      "file": "NunitoSans-OFL.txt"
+    },
+    {
+      "family": "Cinzel",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/OFL.txt",
+      "file": "Cinzel-OFL.txt"
+    },
+    {
+      "family": "CrimsonText",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsontext/OFL.txt",
+      "file": "CrimsonText-OFL.txt"
+    },
+    {
+      "family": "Sora",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sora/OFL.txt",
+      "file": "Sora-OFL.txt"
+    },
+    {
+      "family": "DMSans",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmsans/OFL.txt",
+      "file": "DMSans-OFL.txt"
+    },
+    {
+      "family": "Quicksand",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/quicksand/OFL.txt",
+      "file": "Quicksand-OFL.txt"
+    },
+    {
+      "family": "Nunito",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/OFL.txt",
+      "file": "Nunito-OFL.txt"
+    }
+  ]
+}
