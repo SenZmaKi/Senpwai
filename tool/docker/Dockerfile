@@ -23,7 +23,7 @@ LABEL org.opencontainers.image.title="Senpwai — native desktop" \
 RUN apt-get update && apt-get install --yes --no-install-recommends \
       ca-certificates dbus-x11 gnome-keyring gosu tini procps xdg-utils xauth at-spi2-core \
       libegl1 libgles2 libgl1-mesa-dri libgl1 libx11-6 libxcb1 libwayland-client0 \
-    && apt-get clean \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 1000 --user-group --home-dir /config senpwai
 COPY --from=payload /opt/senpwai /opt/senpwai
 COPY --chmod=755 tool/docker/senpwai-session tool/docker/senpwai-start tool/docker/desktop-entrypoint /usr/local/bin/
@@ -39,7 +39,7 @@ LABEL org.opencontainers.image.title="Senpwai — browser desktop" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 RUN apt-get update && apt-get install --yes --no-install-recommends gnome-keyring at-spi2-core \
-    && apt-get clean
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY --from=payload /opt/senpwai /opt/senpwai
 COPY --chmod=755 tool/docker/senpwai-session tool/docker/senpwai-start /usr/local/bin/
 COPY --chmod=755 tool/docker/browser-autostart /defaults/autostart
