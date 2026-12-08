@@ -394,6 +394,11 @@ jobs:
           echo "$flutter_root/bin" >> "$GITHUB_PATH"
           "$flutter_root/bin/flutter" --version
 
+      - name: Trust cached Flutter SDK in container
+        run: |
+          flutter_sdk="$(dirname "$(dirname "$(command -v flutter)")")"
+          git config --global --add safe.directory "$flutter_sdk"
+
       - name: Install Linux build dependencies
         shell: bash
         run: |
