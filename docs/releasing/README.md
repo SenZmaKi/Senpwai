@@ -10,6 +10,8 @@ dispatched runs build nightlies (see [nightly.md](nightly.md)).
 - [nightly.md](nightly.md): nightly builds, branding and channels.
 - [error-reports.md](error-reports.md): the in-app Discord error report
   webhook.
+- [Docker images](../docker/README.md): browser and native-display
+  variants, local builds, persistent storage and publishing.
 
 ## Versioning
 
@@ -59,6 +61,14 @@ The Pages workflow is the only workflow allowed to replace `senpwai.com`. It
 combines repository content with the update entries and appcasts stored on
 published GitHub Releases, signs the complete metadata, and deploys one atomic
 Pages artifact. It never reads the existing live site as an input.
+
+After the native release is published, `release-docker.yml` builds browser and
+native-display images from its checksummed AppImages and publishes x86_64/ARM64
+manifests to GHCR. Docker availability is added to the release only after both
+variants support anonymous pulls. On first publication, set the GHCR package
+visibility to public before rerunning the availability step. This workflow can
+also be dispatched manually for a published release containing the Docker
+recipes. Local image builds do not dispatch it.
 
 After a release-related Pages deployment succeeds, it dispatches
 `.github/workflows/announce-release.yml`. Discord and Reddit are independent

@@ -21,6 +21,11 @@
 
 - [testing.md](testing.md): test tags and Android device testing.
 
+## Docker
+
+- [docker](docker/README.md): the browser and native desktop images, local
+  builds, sign-in and updates.
+
 ## Releasing
 
 - [releasing](releasing/README.md): versioning, the release workflow and

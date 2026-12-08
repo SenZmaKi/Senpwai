@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
 import 'package:senpwai/shared/application_identity.dart';
+import 'package:senpwai/shared/application_distribution.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/ui/shared/window_manager.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -104,6 +105,10 @@ class DesktopTrayController with TrayListener {
 
   Future<void> _hideWindow() async {
     if (_quitting) return;
+    if (ApplicationDistribution.isContainer) {
+      await windowManager.minimize();
+      return;
+    }
     try {
       await windowManager.hide();
       await _setMenuBarMode(true);

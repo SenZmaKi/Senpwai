@@ -10,6 +10,8 @@ import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/net/net.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:senpwai/shared/application_distribution.dart';
+import 'package:senpwai/anilist/client/container_auth_browser.dart';
 
 final _log = Logger("senpwai.anilist.auth");
 
@@ -131,6 +133,14 @@ class AnilistAuthenticatorClient {
       throw UnsupportedError("Web auth flow is not supported");
     }
 
+    if (ApplicationDistribution.isContainer) {
+      final uri = await authenticateInContainer(
+        _buildAuthorizationUrl(),
+        Uri.parse(constants.Constants.authRedirectUri),
+      );
+      return _storeAuthenticationRedirect(uri);
+    }
+
     final appLinks = AppLinks();
     final completer = Completer<Uri>();
 
@@ -152,24 +162,20 @@ class AnilistAuthenticatorClient {
       await openAuthenticationPage();
 
       final uri = await completer.future;
-
-      // The implicit grant returns the access token in the callback fragment.
-      final fragment = uri.fragment;
-      final params = Uri.splitQueryString(fragment);
-
-      final newToken = params["access_token"];
-
-      if (newToken == null || newToken.isEmpty) {
-        _log.severe("Auth failed: Access token missing from fragment");
-        throw const AnilistAuthMissingTokenException();
-      }
-
-      // Update the internal state
-      token = newToken;
-      await AppPersistence.secureTokenStore.writeAnilistToken(newToken);
-      return newToken;
+      return await _storeAuthenticationRedirect(uri);
     } finally {
       await subscription.cancel();
     }
+  }
+
+  Future<String> _storeAuthenticationRedirect(Uri uri) async {
+    final params = Uri.splitQueryString(uri.fragment);
+    final newToken = params['access_token'];
+    if (newToken == null || newToken.isEmpty) {
+      throw const AnilistAuthMissingTokenException();
+    }
+    token = newToken;
+    await AppPersistence.secureTokenStore.writeAnilistToken(newToken);
+    return newToken;
   }
 }

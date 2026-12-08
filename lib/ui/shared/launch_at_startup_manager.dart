@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:senpwai/shared/application_distribution.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
@@ -42,4 +43,6 @@ class LaunchAtStartupManager {
 }
 
 bool get supportsLaunchAtStartup =>
-    !kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows);
+    !kIsWeb &&
+    !ApplicationDistribution.isContainer &&
+    (Platform.isLinux || Platform.isMacOS || Platform.isWindows);

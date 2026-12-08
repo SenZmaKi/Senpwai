@@ -27,6 +27,9 @@ Keeping `libstdc++` and `libgcc_s` on the host also lets newer Mesa/LLVM drivers
 use their matching runtime. Bundling Jammy's older C++ runtime can otherwise
 hide a newer host runtime and break EGL with a `GLIBCXX_3.4.32` version error.
 
+For browser-access and native-display Docker images, see
+[Docker packaging](../../docs/docker/README.md).
+
 ## Clean, offline startup check
 
 Build the verification image independently of the app's build environment:

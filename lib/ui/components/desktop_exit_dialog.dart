@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:senpwai/shared/application_distribution.dart';
 
 enum DesktopExitChoice { quit, minimizeToTray }
 
@@ -33,7 +34,11 @@ class DesktopExitDialog extends StatelessWidget {
         TextButton(
           onPressed: () =>
               Navigator.of(context).pop(DesktopExitChoice.minimizeToTray),
-          child: const Text('Minimize to tray'),
+          child: Text(
+            ApplicationDistribution.isContainer
+                ? 'Minimize'
+                : 'Minimize to tray',
+          ),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(DesktopExitChoice.quit),

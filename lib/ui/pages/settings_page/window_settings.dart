@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:senpwai/settings/settings.dart';
+import 'package:senpwai/shared/application_distribution.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_controls.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
 
@@ -33,17 +34,19 @@ class WindowSettings extends StatelessWidget {
         'open full screen fullscreen',
       ],
       children: [
-        SettingsTile(
-          icon: Icons.rocket_launch_outlined,
-          title: 'Launch at startup',
-          subtitle: 'Open Senpwai when you sign in to this computer',
-          keywords: 'desktop launch startup login automatically open computer',
-          searchQuery: searchQuery,
-          trailing: AsyncSwitch(
-            value: preferences.launchAtStartup,
-            onChanged: notifier.setLaunchAtStartup,
+        if (!ApplicationDistribution.isContainer)
+          SettingsTile(
+            icon: Icons.rocket_launch_outlined,
+            title: 'Launch at startup',
+            subtitle: 'Open Senpwai when you sign in to this computer',
+            keywords:
+                'desktop launch startup login automatically open computer',
+            searchQuery: searchQuery,
+            trailing: AsyncSwitch(
+              value: preferences.launchAtStartup,
+              onChanged: notifier.setLaunchAtStartup,
+            ),
           ),
-        ),
         SettingsTile(
           icon: Icons.vertical_align_top_rounded,
           title: 'Always on top',
@@ -57,7 +60,9 @@ class WindowSettings extends StatelessWidget {
         ),
         SettingsTile(
           icon: Icons.move_to_inbox_outlined,
-          title: 'Minimize to tray',
+          title: ApplicationDistribution.isContainer
+              ? 'Minimize on close'
+              : 'Minimize to tray',
           subtitle: 'Keep Senpwai running when the window is closed',
           keywords: 'desktop window close minimize hide tray notification area',
           searchQuery: searchQuery,

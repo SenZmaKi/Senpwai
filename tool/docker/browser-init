@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p /downloads /config/.cache
+chown abc:abc /downloads /config/.cache

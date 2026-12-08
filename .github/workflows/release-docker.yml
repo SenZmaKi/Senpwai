@@ -1,0 +1,143 @@
+name: Release Docker images
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published Senpwai release containing both Linux AppImages
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      channel: ${{ steps.release.outputs.channel }}
+      image: ${{ steps.release.outputs.image }}
+    steps:
+      - name: Resolve published release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease > "$RUNNER_TEMP/release.json"
+          jq -e '.isDraft == false' "$RUNNER_TEMP/release.json"
+          channel=stable
+          if [[ "$RELEASE_TAG" == *-nightly.* ]]; then
+            channel=nightly
+          elif [[ "$(jq -r .isPrerelease "$RUNNER_TEMP/release.json")" == true ]]; then
+            channel=prerelease
+          fi
+          {
+            echo "version=${RELEASE_TAG#v}"
+            echo "channel=$channel"
+            echo "image=ghcr.io/${GITHUB_REPOSITORY,,}"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [browser, desktop]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release_tag }}
+
+      - name: Download Linux AppImages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p release-assets
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.AppImage*' --dir release-assets
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Select image tags
+        id: tags
+        env:
+          IMAGE: ${{ needs.resolve.outputs.image }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          CHANNEL: ${{ needs.resolve.outputs.channel }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          {
+            echo 'tags<<TAGS'
+            echo "$IMAGE:$VERSION-$VARIANT"
+            if [[ "$CHANNEL" == stable ]]; then echo "$IMAGE:$VARIANT"; fi
+            if [[ "$CHANNEL" == nightly ]]; then echo "$IMAGE:$VARIANT-nightly"; fi
+            echo 'TAGS'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: tool/docker/Dockerfile
+          target: ${{ matrix.variant }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            VERSION=${{ needs.resolve.outputs.version }}
+            APPIMAGE_DIR=release-assets
+          cache-from: type=gha,scope=docker-${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=docker-${{ matrix.variant }}
+
+  publish-marker:
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+      CHANNEL: ${{ needs.resolve.outputs.channel }}
+      IMAGE: ${{ needs.resolve.outputs.image }}
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - name: Verify anonymous pulls and publish Docker availability
+        run: |
+          set -euo pipefail
+          for variant in browser desktop; do
+            if ! docker buildx imagetools inspect --raw "$IMAGE:$VERSION-$variant" \
+              > "$RUNNER_TEMP/$variant.json"; then
+              echo 'The GHCR package must be public before Docker downloads can be enabled.' >&2
+              exit 1
+            fi
+            jq -e '[.manifests[].platform.architecture] | index("amd64") != null and index("arm64") != null' \
+              "$RUNNER_TEMP/$variant.json"
+          done
+          jq -n --arg version "$VERSION" --arg channel "$CHANNEL" \
+            --arg browser "$IMAGE:$VERSION-browser" --arg desktop "$IMAGE:$VERSION-desktop" \
+            '{version: $version, channel: $channel, images: {browser: $browser, desktop: $desktop}, architectures: ["amd64", "arm64"]}' \
+            > docker-images.json
+          gh release upload "$RELEASE_TAG" docker-images.json \
+            --repo "$GITHUB_REPOSITORY" --clobber

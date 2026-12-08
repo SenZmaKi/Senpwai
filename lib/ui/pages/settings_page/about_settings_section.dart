@@ -1,14 +1,12 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:senpwai/settings/settings.dart';
 import 'package:senpwai/shared/application_identity.dart';
-import 'package:senpwai/ui/components/toast.dart';
 import 'package:senpwai/ui/pages/settings_page/settings_tile.dart';
 import 'package:senpwai/ui/shared/community_links.dart';
-import 'package:senpwai/ui/pages/settings_page/settings_controls.dart';
 import 'package:senpwai/updates/updates.dart';
+import 'package:senpwai/ui/pages/settings_page/app_update_settings.dart';
 
 class AboutSettingsSection extends ConsumerWidget {
   final AppSettings settings;
@@ -27,27 +25,6 @@ class AboutSettingsSection extends ConsumerWidget {
   static const _githubSponsorsUrl = 'https://github.com/sponsors/SenZmaKi';
   Future<void> _openUrl(String url) => openExternalUrl(url);
 
-  Future<void> _checkForUpdates(BuildContext context, WidgetRef ref) async {
-    await ref
-        .read(UpdateController.provider.notifier)
-        .check(userInitiated: true);
-    if (!context.mounted) return;
-    final result = ref.read(UpdateController.provider);
-    if (result.phase == UpdatePhase.idle) {
-      AppToast.showInfo(
-        context,
-        title: 'Senpwai is up to date',
-        description: 'Version ${result.currentVersion} is the latest release.',
-      );
-    } else if (result.phase == UpdatePhase.failed) {
-      AppToast.showError(
-        context,
-        title: 'Could not check for updates',
-        description: result.error ?? 'Try again later.',
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sq = searchQuery;
@@ -62,59 +39,10 @@ class AboutSettingsSection extends ConsumerWidget {
       children: [
         _buildHeroCard(theme, currentVersion),
         const SizedBox(height: 16),
-        SettingsGroupCard(
-          title: 'Updates & Releases',
-          icon: Icons.system_update_rounded,
-          description: 'Version details and update checks',
+        AppUpdateSettings(
+          settings: settings,
+          notifier: notifier,
           searchQuery: sq,
-          children: [
-            SettingsTile(
-              icon: Icons.code_rounded,
-              title: 'Current Version',
-              subtitle: 'v$currentVersion',
-              keywords: 'version build latest release update',
-              searchQuery: sq,
-            ),
-            SettingsTile(
-              icon: Icons.published_with_changes_rounded,
-              title: 'Check for Updates',
-              subtitle: updateState.phase == UpdatePhase.checking
-                  ? 'Checking for updates...'
-                  : _updateStatusDescription(updateState),
-              keywords: 'check updates new version download upgrade github',
-              searchQuery: sq,
-              trailing: updateState.phase == UpdatePhase.checking
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chevron_right, size: 20),
-              onTap: () => unawaited(_checkForUpdates(context, ref)),
-            ),
-            SettingsTile(
-              icon: Icons.downloading_rounded,
-              title: 'Download updates automatically',
-              subtitle:
-                  'Checks in the background; anime download limits do not apply',
-              keywords: 'automatic updates background download app speed limit',
-              searchQuery: sq,
-              trailing: AsyncSwitch(
-                value: settings.updates.automaticallyDownload,
-                onChanged: notifier.setAutomaticallyDownloadUpdates,
-              ),
-            ),
-            SettingsTile(
-              icon: Icons.notes_rounded,
-              title: 'Release Notes',
-              subtitle: 'View full release notes & changelog on GitHub',
-              keywords: 'release notes changelog github updates',
-              searchQuery: sq,
-              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-              onTap: () =>
-                  _openUrl('https://github.com/SenZmaKi/Senpwai/releases'),
-            ),
-          ],
         ),
         SettingsGroupCard(
           title: 'Social Links & Community',
@@ -293,15 +221,4 @@ class AboutSettingsSection extends ConsumerWidget {
       ),
     );
   }
-
-  String _updateStatusDescription(UpdateState state) => switch (state.phase) {
-    UpdatePhase.available => '${state.release?.displayVersion} is available',
-    UpdatePhase.downloading => 'Downloading ${state.release?.displayVersion}',
-    UpdatePhase.verifying => 'Verifying the downloaded update',
-    UpdatePhase.preparing => 'Preparing the update for the next launch',
-    UpdatePhase.ready => '${state.release?.displayVersion} is ready to install',
-    UpdatePhase.installing => 'Installing ${state.release?.displayVersion}',
-    UpdatePhase.failed => state.error ?? 'Update check failed',
-    _ => 'Check for the latest Senpwai release',
-  };
 }

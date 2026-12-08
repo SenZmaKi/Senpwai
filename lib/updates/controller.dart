@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:senpwai/settings/notifier.dart';
 import 'package:senpwai/shared/application_identity.dart';
+import 'package:senpwai/shared/application_distribution.dart';
 import 'package:senpwai/shared/log.dart';
 import 'package:senpwai/shared/persistence/app_persistence.dart';
 import 'package:senpwai/downloads/manager.dart';
@@ -40,7 +41,7 @@ class UpdateController extends Notifier<UpdateState> {
     _repository = UpdateRepository(paths: AppPersistence.paths);
     _manifestRepository = UpdateManifestRepository(paths: AppPersistence.paths);
     _installer = UpdatePlatformInstaller.current();
-    if (!Platform.isMacOS) {
+    if (!Platform.isMacOS && !ApplicationDistribution.isContainer) {
       final downloads = ref.read(DownloadManagerNotifier.provider.notifier);
       _updateTransferSubscription = downloads.updateStateStream.listen(
         _handleUpdateTransferState,
@@ -52,6 +53,7 @@ class UpdateController extends Notifier<UpdateState> {
         (settings) => settings.updates.automaticallyDownload,
       ),
       (_, enabled) {
+        if (ApplicationDistribution.isContainer) return;
         if (Platform.isMacOS) {
           unawaited(_macOsBridge.setAutomaticallyDownload(enabled));
           return;
@@ -74,6 +76,10 @@ class UpdateController extends Notifier<UpdateState> {
       currentVersion: packageInfo.version,
       currentBuild: currentBuild,
     );
+    if (ApplicationDistribution.isContainer) {
+      await check();
+      return;
+    }
 
     if (Platform.isMacOS) {
       _macOsSubscription = _macOsBridge.events.listen(_handleMacOsEvent);
@@ -164,7 +170,12 @@ class UpdateController extends Notifier<UpdateState> {
             ? const {'stable', 'prerelease'}
             : const {'stable'},
       );
-      if (candidate == null) {
+      if (candidate == null ||
+          (ApplicationDistribution.isContainer &&
+              !await _manifestRepository.hasDockerImages(
+                candidate.release,
+                candidate.artifact,
+              ))) {
         state = state.copyWith(
           phase: UpdatePhase.idle,
           bytesReceived: 0,
@@ -181,10 +192,11 @@ class UpdateController extends Notifier<UpdateState> {
         totalBytes: candidate.artifact.sizeBytes,
         clearError: true,
       );
-      if (ref
-          .read(AppSettingsNotifier.provider)
-          .updates
-          .automaticallyDownload) {
+      if (!ApplicationDistribution.isContainer &&
+          ref
+              .read(AppSettingsNotifier.provider)
+              .updates
+              .automaticallyDownload) {
         Future.microtask(download);
       }
     } catch (error, stackTrace) {
@@ -206,6 +218,7 @@ class UpdateController extends Notifier<UpdateState> {
   }
 
   Future<void> download() async {
+    if (ApplicationDistribution.isContainer) return;
     if (Platform.isMacOS) {
       await _macOsBridge.download();
       return;
@@ -353,6 +366,10 @@ class UpdateController extends Notifier<UpdateState> {
   }
 
   Future<void> retry() async {
+    if (ApplicationDistribution.isContainer) {
+      await check(userInitiated: true);
+      return;
+    }
     if (state.release != null && state.artifact != null) {
       state = state.copyWith(phase: UpdatePhase.available, clearError: true);
       await download();

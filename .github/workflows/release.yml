@@ -979,6 +979,14 @@ jobs:
             fi
           fi
 
+      - name: Request Docker images
+        shell: bash
+        run: |
+          gh workflow run release-docker.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref master \
+            -f release_tag="$RELEASE_TAG"
+
       - name: Request Pages projection
         shell: bash
         run: |

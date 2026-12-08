@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ! "$PUID" =~ ^[1-9][0-9]*$ || ! "$PGID" =~ ^[1-9][0-9]*$ ]]; then
+  echo 'PUID and PGID must be positive numeric user/group IDs.' >&2
+  exit 64
+fi
+if ! getent group "$PGID" > /dev/null; then groupadd --gid "$PGID" hostgroup; fi
+usermod --uid "$PUID" --gid "$PGID" senpwai
+mkdir -p /config/.cache /downloads
+chown "$PUID:$PGID" /config /config/.cache /downloads
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+  export GDK_BACKEND=wayland
+  if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
+    echo 'Mount the Wayland socket into XDG_RUNTIME_DIR before starting Senpwai.' >&2
+    exit 64
+  fi
+  chown "$PUID:$PGID" "$XDG_RUNTIME_DIR"
+  chmod 700 "$XDG_RUNTIME_DIR"
+elif [[ -n "${DISPLAY:-}" ]]; then
+  export GDK_BACKEND=x11
+  if [[ -n "${XAUTHORITY:-}" ]]; then
+    # FamilyWild allows the host cookie to work with a container hostname.
+    authority=/tmp/senpwai.Xauthority
+    install -m 600 /dev/null "$authority"
+    input_authority=$(mktemp)
+    cp "$XAUTHORITY" "$input_authority"
+    xauth -f "$input_authority" nlist | sed 's/^..../ffff/' | xauth -f "$authority" nmerge -
+    rm -f "$input_authority"
+    chown "$PUID:$PGID" "$authority"
+    export XAUTHORITY="$authority"
+  fi
+else
+  echo 'Set DISPLAY for X11, or WAYLAND_DISPLAY and XDG_RUNTIME_DIR for Wayland.' >&2
+  exit 64
+fi
+exec gosu senpwai /usr/local/bin/senpwai-session "$@"

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+mkdir -p /config/logs
+exec /usr/local/bin/senpwai-session >> /config/logs/desktop.log 2>&1

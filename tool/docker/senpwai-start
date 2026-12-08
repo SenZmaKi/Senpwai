@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+gnome-keyring-daemon --unlock --components=secrets < "$HOME/.senpwai-keyring-passphrase"
+exec "$APPDIR/AppRun" "$@"

@@ -1,0 +1,15 @@
+**
+!tool/
+!tool/docker/
+!tool/docker/**
+!build/
+!build/release/
+!build/release/linux/
+!build/release/linux/*.AppImage*
+!build/local-linux/
+!build/local-linux/*.AppImage*
+!release-assets/
+!release-assets/*.AppImage*
+!website/
+!website/public/
+!website/public/favicon.png

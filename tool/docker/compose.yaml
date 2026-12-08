@@ -1,0 +1,18 @@
+services:
+  senpwai:
+    image: ${SENPWAI_IMAGE:-ghcr.io/senzmaki/senpwai:browser}
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+      CUSTOM_USER: senpwai
+      PASSWORD: ${SENPWAI_PASSWORD:?Set SENPWAI_PASSWORD to a browser login password}
+    volumes:
+      - browser-config:/config
+      - ${SENPWAI_DOWNLOADS:-./downloads}:/downloads
+    shm_size: 1gb
+    restart: unless-stopped
+volumes:
+  browser-config:

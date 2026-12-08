@@ -1,0 +1,16 @@
+services:
+  senpwai:
+    image: ${SENPWAI_IMAGE:-ghcr.io/senzmaki/senpwai:desktop}
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      DISPLAY: ${DISPLAY:?Set DISPLAY to your X11 display}
+      XAUTHORITY: /tmp/host.Xauthority
+    volumes:
+      - desktop-config:/config
+      - ${SENPWAI_DOWNLOADS:-./downloads}:/downloads
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - ${XAUTHORITY:?Set XAUTHORITY to your X11 authentication file}:/tmp/host.Xauthority:ro
+    shm_size: 1gb
+volumes:
+  desktop-config:

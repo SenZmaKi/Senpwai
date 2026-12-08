@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:senpwai/updates/updates.dart';
+import 'package:senpwai/shared/application_distribution.dart';
+import 'package:senpwai/ui/components/docker_update_dialog.dart';
 
 class UpdateNavigationAction extends ConsumerWidget {
   final Future<void> Function() onReady;
@@ -32,7 +34,9 @@ class UpdateNavigationAction extends ConsumerWidget {
               : SystemMouseCursors.basic,
           child: InkWell(
             onTap: _isActionable(state.phase)
-                ? () => unawaited(handleUpdateAction(ref, state, onReady))
+                ? () => unawaited(
+                    handleUpdateAction(context, ref, state, onReady),
+                  )
                 : null,
             borderRadius: BorderRadius.circular(compact ? 10 : 12),
             child: Padding(
@@ -142,10 +146,16 @@ class UpdateNavigationIndicator extends StatelessWidget {
 }
 
 Future<void> handleUpdateAction(
+  BuildContext context,
   WidgetRef ref,
   UpdateState state,
   Future<void> Function() onReady,
 ) async {
+  if (ApplicationDistribution.isContainer &&
+      state.phase == UpdatePhase.available) {
+    await showDockerUpdateDialog(context, release: state.release);
+    return;
+  }
   final controller = ref.read(UpdateController.provider.notifier);
   switch (state.phase) {
     case UpdatePhase.available:
@@ -196,7 +206,9 @@ String updateShortLabel(UpdateState state) => switch (state.phase) {
 
 String updateTooltip(UpdateState state) => switch (state.phase) {
   UpdatePhase.available =>
-    'Download ${state.release?.displayVersion ?? 'update'}',
+    ApplicationDistribution.isContainer
+        ? 'Update to ${state.release?.displayVersion ?? 'the latest version'} with Docker'
+        : 'Download ${state.release?.displayVersion ?? 'update'}',
   UpdatePhase.downloading => 'Cancel update download',
   UpdatePhase.verifying => 'Verifying update',
   UpdatePhase.preparing => 'Preparing update',

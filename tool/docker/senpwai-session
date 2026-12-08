@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export HOME=/config
+export APPDIR=/opt/senpwai
+export SENPWAI_CONTAINER=1
+mkdir -p "$HOME/.local/share" "$HOME/.cache"
+if [[ ! -e "$HOME/Downloads" && ! -L "$HOME/Downloads" ]]; then
+  ln -s /downloads "$HOME/Downloads"
+fi
+# Retain the passphrase with the persistent keyring so a restart can unlock it.
+# This provides unattended startup; access to /config grants access to its secrets.
+passphrase="$HOME/.senpwai-keyring-passphrase"
+if [[ ! -f "$passphrase" ]]; then
+  (umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$passphrase")
+fi
+if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
+  XDG_RUNTIME_DIR="/tmp/senpwai-runtime-$(id -u)"
+  export XDG_RUNTIME_DIR
+fi
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+exec dbus-run-session -- /usr/local/bin/senpwai-start "$@"

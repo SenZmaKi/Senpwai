@@ -50,3 +50,12 @@ sh macos/scripts/verify_app_signature.sh \
 This prevents Gatekeeper's genuinely malformed-signature failure. It does not
 make an ad-hoc signature trusted or notarized; first-time users still need to
 approve Senpwai through macOS Privacy & Security.
+
+## Docker notifications
+
+Container runs reuse the signed Linux feed for version/channel selection, then
+check the selected release's `docker-images.json` availability marker. Native
+assets can publish before the Docker images, so the marker gates notifications.
+The navbar update action opens Docker instructions instead of downloading an
+AppImage. Automatic downloads and prepared AppImage installation stay disabled.
+`SENPWAI_DOCKER_VARIANT` identifies the image variant for the instructions.

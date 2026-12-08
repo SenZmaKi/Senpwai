@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import DockerDownloads from '../components/DockerDownloads.astro';
 import {
   Download,
   Cpu,
@@ -96,8 +97,13 @@ const downloadCards = [
     </div>
     <p class="channel-note" role="status" aria-live="polite">Stable releases are recommended for everyday use.</p>
 
-    <!-- 4-Column Auto-Highlighting Platform Grid -->
-    <div class="platform-grid" id="downloads-panel" role="tabpanel" aria-labelledby="stable-tab">
+    <div id="downloads-panel" role="tabpanel" aria-labelledby="stable-tab">
+      <div class="installation-tabs" role="tablist" aria-label="Installation type">
+        <button type="button" id="apps-install-tab" role="tab" aria-selected="true" aria-controls="apps-panel" data-installation="apps">Apps</button>
+        <button type="button" id="docker-install-tab" role="tab" aria-selected="false" aria-controls="docker-panel" tabindex="-1" data-installation="docker">Docker</button>
+      </div>
+      <div id="apps-panel" class="installation-panel" role="tabpanel" aria-labelledby="apps-install-tab">
+    <div class="platform-grid">
       {downloadCards.map((card) => (
         <article class="dl-card" data-platform-id={card.id} data-version={version}>
           <div class="card-top">
@@ -146,6 +152,9 @@ const downloadCards = [
         </article>
       ))}
     </div>
+      </div>
+      <DockerDownloads />
+    </div>
   </section>
 
   <dialog class="mac-help-dialog" id="mac-gatekeeper-help" aria-labelledby="mac-help-title">
@@ -191,13 +200,14 @@ const downloadCards = [
 </Layout>
 
 <script>
+  import '../scripts/download-installation';
   import { loadChannel, assetFor, repo, nightlyReleases } from '../lib/release-channel';
   type Channel = 'stable' | 'nightly';
   let channel: Channel = 'stable';
   let release: Awaited<ReturnType<typeof loadChannel>> | undefined;
   let generation = 0;
   const status = document.querySelector<HTMLElement>('.channel-note')!;
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.channel-track [role="tab"]')];
   const indicator = document.querySelector<HTMLElement>('.channel-indicator')!;
 
   function moveIndicator(ch: Channel) {
@@ -228,6 +238,7 @@ const downloadCards = [
   async function selectChannel(selected: Channel, pushUrl = true) {
     channel = selected;
     release = undefined;
+    window.dispatchEvent(new CustomEvent('senpwai:release', { detail: { channel, dockerAvailable: false } }));
     const request = ++generation;
     if (pushUrl) pushChannelToUrl(channel);
     tabs.forEach((tab) => {
@@ -246,6 +257,9 @@ const downloadCards = [
       const loaded = await loadChannel(channel);
       if (request !== generation) return;
       release = loaded;
+      window.dispatchEvent(new CustomEvent('senpwai:release', {
+        detail: { channel, dockerAvailable: loaded.assets.some((asset) => asset.name === 'docker-images.json') },
+      }));
       cards.forEach((card) => {
         updateDownload(card);
         card.querySelector<HTMLElement>('.card-version-tag')!.textContent = loaded.tag_name.replace(/^v/, '');
@@ -371,6 +385,12 @@ const downloadCards = [
 </script>
 
 <style>
+  .installation-tabs { display: flex; justify-content: center; gap: 1.5rem; margin: 0 0 1.75rem; }
+  .installation-tabs button { padding: .35rem .1rem; border: 0; border-bottom: 2px solid transparent; background: none; color: #7a7880; font: 600 .95rem 'Outfit', sans-serif; cursor: pointer; transition: color .15s ease, border-color .15s ease; }
+  .installation-tabs button[aria-selected="true"] { color: #f4f1eb; border-bottom-color: #f04444; }
+  .installation-tabs button:hover { color: #f4f1eb; }
+  .installation-tabs button:focus-visible { outline: 2px solid #ffcf54; outline-offset: 3px; }
+  .installation-panel[hidden] { display: none; }
   /* ── Channel Switcher ── */
   .channel-switcher { display: flex; justify-content: center; margin-bottom: 1rem; }
   .channel-switcher[hidden] { display: none; }

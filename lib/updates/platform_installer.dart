@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:senpwai/updates/models.dart';
+import 'package:senpwai/shared/application_distribution.dart';
 
 enum UpdateInstallDisposition {
   externalInstallerOpened,
@@ -25,6 +26,9 @@ abstract class UpdatePlatformInstaller {
   );
 
   static UpdatePlatformInstaller current() {
+    if (ApplicationDistribution.isContainer) {
+      return const UnsupportedUpdateInstaller();
+    }
     if (Platform.isAndroid) return const AndroidUpdateInstaller();
     if (Platform.isWindows) return const WindowsUpdateInstaller();
     if (Platform.isLinux) return const LinuxUpdateInstaller();

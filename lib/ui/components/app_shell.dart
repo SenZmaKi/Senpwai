@@ -227,7 +227,9 @@ class _MobileNavigationBar extends ConsumerWidget {
         if (index < destinations.length) {
           onDestinationChanged(index);
         } else {
-          unawaited(handleUpdateAction(ref, updateState, onUpdateReady));
+          unawaited(
+            handleUpdateAction(context, ref, updateState, onUpdateReady),
+          );
         }
       },
       destinations: [

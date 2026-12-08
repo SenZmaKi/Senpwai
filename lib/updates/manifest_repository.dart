@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -29,6 +30,54 @@ class UpdateManifestRepository {
     UpdateManifestDecoder? decodeEnvelope,
   }) : _dioOverride = dio,
        _decodeEnvelope = decodeEnvelope ?? _decodeUpdateManifestEnvelope;
+
+  /// Native releases can precede their Docker builds. Only notify once both
+  /// published images have passed the release workflow's anonymous-pull check.
+  Future<bool> hasDockerImages(
+    AppRelease release,
+    UpdateArtifact artifact,
+  ) async {
+    final segments = artifact.url.pathSegments;
+    if (artifact.url.host != 'github.com' ||
+        segments.length != 6 ||
+        segments[2] != 'releases' ||
+        segments[3] != 'download') {
+      return false;
+    }
+    final marker = artifact.url.replace(
+      pathSegments: [...segments.take(5), 'docker-images.json'],
+    );
+    final response = await (_dioOverride ?? GlobalDio.getInstance())
+        .get<String>(
+          marker.toString(),
+          options: Options(
+            responseType: ResponseType.plain,
+            validateStatus: (status) =>
+                status == HttpStatus.ok || status == HttpStatus.notFound,
+            extra: {
+              ...NetConfig.getInstance()
+                  .buildCacheOptions(policy: CachePolicy.noCache)
+                  .toExtra(),
+              skipCookieManagerExtraKey: true,
+              transportPreferenceExtraKey: TransportPreference.native,
+            },
+          ),
+        );
+    if (response.statusCode == HttpStatus.notFound) return false;
+    final data = jsonDecode(response.data!);
+    if (data is! Map ||
+        data['version'] != release.version.toString() ||
+        data['channel'] != release.channel) {
+      return false;
+    }
+    final images = data['images'];
+    return images is Map &&
+        ['browser', 'desktop'].every(
+          (variant) =>
+              images[variant] ==
+              'ghcr.io/senzmaki/senpwai:${release.version}-$variant',
+        );
+  }
 
   Future<UpdateManifest> fetch() async {
     final response = await (_dioOverride ?? GlobalDio.getInstance())
