@@ -337,18 +337,42 @@ jobs:
             wpe_architecture: aarch64
             appimage_architecture: aarch64
     runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
       WPE_VERSION: "2.50.4"
-      WPE_RELEASE_TAG: wpe-sdk-2.50.4
+      WPE_RELEASE_TAG: wpe-sdk-2.50.4-ubuntu22.04
       WPE_RELEASE_REPOSITORY: SenZmaKi/wpe-webkit-sdk-prebuilt-binaries
       FLUTTER_ARCHITECTURE: ${{ matrix.flutter_architecture }}
       WPE_ARCHITECTURE: ${{ matrix.wpe_architecture }}
       APPIMAGE_ARCHITECTURE: ${{ matrix.appimage_architecture }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Prepare Ubuntu 22.04 toolchain
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install --yes --no-install-recommends \
+            ca-certificates curl git gh jq sudo unzip xz-utils python3-venv ninja-build file
+          curl --fail --location --retry 4 https://apt.llvm.org/llvm-snapshot.gpg.key \
+            --output /usr/share/keyrings/llvm.asc
+          echo 'deb [signed-by=/usr/share/keyrings/llvm.asc] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-18 main' \
+            > /etc/apt/sources.list.d/llvm18.list
+          apt-get update
+          apt-get install --yes --no-install-recommends clang-18
+          ln -s /usr/bin/clang-18 /usr/local/bin/clang
+          ln -s /usr/bin/clang++-18 /usr/local/bin/clang++
+          python3 -m venv /opt/build-tools
+          /opt/build-tools/bin/pip install cmake==3.31.6 Pillow
+          echo /opt/build-tools/bin >> "$GITHUB_PATH"
+          test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
+
       - name: Check out repository
         uses: actions/checkout@v7
 
@@ -380,7 +404,7 @@ jobs:
             libayatana-appindicator3-dev libgtk-3-dev libsecret-1-dev \
             libsoup-3.0-dev libwayland-dev pkg-config
 
-      - name: Install pinned WPE SDK
+      - name: Install pinned WPE SDK and runtime
         shell: bash
         run: |
           set -euo pipefail
@@ -393,6 +417,12 @@ jobs:
             --dir "$sdk_dir"
           (cd "$sdk_dir" && sha256sum --check "$sdk_name.sha256")
           sudo tar -xJf "$sdk_dir/$sdk_name" -C /
+          runtime_name="Senpwai-WPE-Runtime-${WPE_VERSION}-linux-${WPE_ARCHITECTURE}.tar.xz"
+          gh release download "$WPE_RELEASE_TAG" \
+            --repo "$WPE_RELEASE_REPOSITORY" \
+            --pattern "$runtime_name*" --dir "$sdk_dir"
+          (cd "$sdk_dir" && sha256sum --check "$runtime_name.sha256")
+          sudo tar -xJf "$sdk_dir/$runtime_name" -C /
           sudo ldconfig
           test "$(pkg-config --modversion wpe-webkit-2.0)" = "$WPE_VERSION"
 

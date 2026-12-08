@@ -16,10 +16,16 @@ modules (including TLS), GDK image loaders, MIME data and the hicolor theme inde
 These modules are copied before scanning, so their native dependencies are also
 collected. AppRun selects the bundled resources without forcing a display backend.
 
-The host still provides glibc and the graphics stack (X11/Wayland client libraries,
-OpenGL/EGL and GPU drivers). This fixes missing application dependencies; it does
-not lower the existing glibc requirement. The current native binaries require
-glibc 2.38, and the clean verification environment is Ubuntu 24.04.
+The host still provides glibc, the C++ runtime and the graphics stack (X11/Wayland client libraries,
+OpenGL/EGL and GPU drivers). Release builds use Ubuntu 22.04 containers and the matching WPE SDK/runtime
+release (`wpe-sdk-2.50.4-ubuntu22.04`). Clang 18 and CMake 3.31.6 satisfy the
+webview plugin's build-tool requirements while targeting glibc 2.35. The WPE
+runtime is installed alongside the SDK so its link-time dependencies resolve.
+The clean verification environment is also Ubuntu 22.04.
+
+Keeping `libstdc++` and `libgcc_s` on the host also lets newer Mesa/LLVM drivers
+use their matching runtime. Bundling Jammy's older C++ runtime can otherwise
+hide a newer host runtime and break EGL with a `GLIBCXX_3.4.32` version error.
 
 ## Clean, offline startup check
 

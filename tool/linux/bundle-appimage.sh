@@ -73,6 +73,7 @@ libraries=()
 while IFS= read -r library; do
   case "$(basename "$library")" in
     ld-linux*|libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|libnss_*.so.*) continue ;;
+    libstdc++.so.*|libgcc_s.so.*) continue ;;
     libGL.so.*|libGLES*.so.*|libEGL.so.*|libGLX.so.*|libGLdispatch.so.*|libOpenGL.so.*|libglapi.so.*|libgbm.so.*|libdrm*.so.*|libvulkan.so.*|libwayland-client.so.*|libX11*.so.*|libxcb.so.*) continue ;;
   esac
   # Files already in usr/lib are handled by --deploy-deps-only.
