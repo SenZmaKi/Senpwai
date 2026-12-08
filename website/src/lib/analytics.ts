@@ -41,13 +41,20 @@ if (import.meta.env.PROD) {
       : target.closest('#showcase') ? 'showcase'
       : target.closest('#themes') ? 'themes'
       : target.closest('.dl-card') ? 'download-card'
+      : target.closest('#docker-panel') ? 'docker-panel'
       : 'content';
     const context = {
       location,
       control: target.getAttribute('aria-label') ?? target.textContent?.trim().replace(/\s+/g, ' ') ?? '',
     };
 
-    if (target.matches('.dl-button')) {
+    if (target.matches('#docker-copy, #docker-save')) {
+      track('docker-compose-click', {
+        ...context,
+        action: target.id === 'docker-copy' ? 'copy' : 'save',
+        ...dockerContext(),
+      });
+    } else if (target.matches('.dl-button')) {
       const card = target.closest<HTMLElement>('.dl-card');
       if (!card) return;
       track('download-click', {
@@ -78,6 +85,8 @@ if (import.meta.env.PROD) {
           [`${repository}/issues`]: ['support-click', 'github-issues'],
           'https://discord.gg/invite/e9UxkuyDX2': ['community-click', 'discord'],
           'https://www.reddit.com/r/Senpwai': ['community-click', 'reddit'],
+          [`${repository}/blob/master/docs/docker/README.md`]: ['docker-guide-click', 'docker-guide'],
+          [`${repository}/pkgs/container/senpwai`]: ['docker-image-click', 'ghcr-package'],
         };
         const [name, destinationType] = destinations[destinationUrl.replace(/\/$/, '')] ?? ['outbound-click', 'external'];
         track(name, { ...context, destination: destinationUrl, destination_type: destinationType });
@@ -94,6 +103,26 @@ if (import.meta.env.PROD) {
     }
   }
 
+  function dockerContext() {
+    return {
+      mode: document.querySelector<HTMLInputElement>('input[name="docker-mode"]:checked')?.value ?? '',
+      channel: document.querySelector<HTMLSelectElement>('#channel-select')?.value ?? '',
+    };
+  }
+
+  function trackSelection(event: Event) {
+    if (!event.isTrusted || !(event.target instanceof HTMLElement)) return;
+    const target = event.target;
+    if (target.matches('#installation-select')) {
+      track('installation-select', { installation: (target as HTMLSelectElement).value });
+    } else if (target.matches('#channel-select')) {
+      track('channel-select', { channel: (target as HTMLSelectElement).value });
+    } else if (target.matches('input[name="docker-mode"]')) {
+      track('docker-mode-select', dockerContext());
+    }
+  }
+
   document.addEventListener('click', trackInteraction);
+  document.addEventListener('change', trackSelection);
   document.addEventListener('auxclick', trackInteraction);
 }

@@ -9,6 +9,8 @@ import {
   CircleHelp,
   X,
   ShieldCheck,
+  Package,
+  GitBranch,
 } from 'lucide-astro';
 import { linuxIconSvg } from '../lib/platform-icons';
 import gatekeeperBlocked from '../assets/mac-gatekeeper-bypass/1.png';
@@ -88,21 +90,32 @@ const downloadCards = [
       <h1 class="display">Get Senpwai for your device.</h1>
     </div>
 
-    <div class="channel-switcher" hidden>
-      <div class="channel-track" role="tablist" aria-label="Release channel">
-        <div class="channel-indicator" aria-hidden="true"></div>
-        <button type="button" id="stable-tab" role="tab" aria-selected="true" aria-controls="downloads-panel" data-channel="stable">Stable</button>
-        <button type="button" id="nightly-tab" role="tab" aria-selected="false" aria-controls="downloads-panel" tabindex="-1" data-channel="nightly">Nightly</button>
+    <div class="download-controls" hidden>
+      <div class="control-field">
+        <label for="installation-select">Install as</label>
+        <div class="select-field">
+          <Package size={16} class="select-icon" aria-hidden="true" />
+          <select id="installation-select" class="control-select" aria-controls="apps-panel docker-panel">
+            <option value="apps">App</option>
+            <option value="docker">Docker</option>
+          </select>
+        </div>
+      </div>
+      <div class="control-field">
+        <label for="channel-select">Release channel</label>
+        <div class="select-field">
+          <GitBranch size={16} class="select-icon" aria-hidden="true" />
+          <select id="channel-select" class="control-select" aria-controls="downloads-panel">
+            <option value="stable">Stable</option>
+            <option value="nightly">Nightly</option>
+          </select>
+        </div>
       </div>
     </div>
     <p class="channel-note" role="status" aria-live="polite">Stable releases are recommended for everyday use.</p>
 
-    <div id="downloads-panel" role="tabpanel" aria-labelledby="stable-tab">
-      <div class="installation-tabs" role="tablist" aria-label="Installation type">
-        <button type="button" id="apps-install-tab" role="tab" aria-selected="true" aria-controls="apps-panel" data-installation="apps">Apps</button>
-        <button type="button" id="docker-install-tab" role="tab" aria-selected="false" aria-controls="docker-panel" tabindex="-1" data-installation="docker">Docker</button>
-      </div>
-      <div id="apps-panel" class="installation-panel" role="tabpanel" aria-labelledby="apps-install-tab">
+    <div id="downloads-panel">
+      <div id="apps-panel" class="installation-panel">
     <div class="platform-grid">
       {downloadCards.map((card) => (
         <article class="dl-card" data-platform-id={card.id} data-version={version}>
@@ -207,15 +220,7 @@ const downloadCards = [
   let release: Awaited<ReturnType<typeof loadChannel>> | undefined;
   let generation = 0;
   const status = document.querySelector<HTMLElement>('.channel-note')!;
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.channel-track [role="tab"]')];
-  const indicator = document.querySelector<HTMLElement>('.channel-indicator')!;
-
-  function moveIndicator(ch: Channel) {
-    const activeTab = tabs.find((t) => t.dataset.channel === ch);
-    if (!activeTab || !indicator) return;
-    indicator.style.left = activeTab.offsetLeft + 'px';
-    indicator.style.width = activeTab.offsetWidth + 'px';
-  }
+  const channelSelect = document.querySelector<HTMLSelectElement>('#channel-select')!;
 
   function updateDownload(card: HTMLElement) {
     const button = card.querySelector<HTMLAnchorElement>('.dl-button');
@@ -241,13 +246,7 @@ const downloadCards = [
     window.dispatchEvent(new CustomEvent('senpwai:release', { detail: { channel, dockerAvailable: false } }));
     const request = ++generation;
     if (pushUrl) pushChannelToUrl(channel);
-    tabs.forEach((tab) => {
-      const active = tab.dataset.channel === channel;
-      tab.setAttribute('aria-selected', String(active));
-      tab.tabIndex = active ? 0 : -1;
-    });
-    moveIndicator(channel);
-    document.querySelector('#downloads-panel')?.setAttribute('aria-labelledby', `${channel}-tab`);
+    channelSelect.value = channel;
     cards.forEach((card) => {
       updateDownload(card);
       card.querySelector<HTMLElement>('.card-version-tag')!.textContent = 'Loading…';
@@ -351,27 +350,9 @@ const downloadCards = [
     });
   }
 
-  document.querySelector<HTMLElement>('.channel-switcher')!.hidden = false;
-  // Place indicator without transition on load, then re-enable.
-  indicator.style.transition = 'none';
-  const initialChannel: Channel = new URLSearchParams(location.search).get('channel') === 'nightly' ? 'nightly' : 'stable';
-  moveIndicator(initialChannel);
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => void selectChannel(tab.dataset.channel as Channel));
-    tab.addEventListener('keydown', (event) => {
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-        : event.key === 'ArrowRight' ? (index + 1) % tabs.length
-        : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : undefined;
-      if (next === undefined) return;
-      event.preventDefault();
-      tabs[next].focus();
-      tabs[next].click();
-    });
-  });
-  requestAnimationFrame(() => {
-    indicator.style.transition = '';
-    void selectChannel(initialChannel);
-  });
+  document.querySelector<HTMLElement>('.download-controls')!.hidden = false;
+  channelSelect.addEventListener('change', () => void selectChannel(channelSelect.value as Channel));
+  void selectChannel(new URLSearchParams(location.search).get('channel') === 'nightly' ? 'nightly' : 'stable');
 
   const macHelpDialog = document.querySelector<HTMLDialogElement>('#mac-gatekeeper-help');
   const macHelpTrigger = document.querySelector<HTMLButtonElement>('.mac-help-trigger');
@@ -385,69 +366,26 @@ const downloadCards = [
 </script>
 
 <style>
-  .installation-tabs { display: flex; justify-content: center; gap: 1.5rem; margin: 0 0 1.75rem; }
-  .installation-tabs button { padding: .35rem .1rem; border: 0; border-bottom: 2px solid transparent; background: none; color: #7a7880; font: 600 .95rem 'Outfit', sans-serif; cursor: pointer; transition: color .15s ease, border-color .15s ease; }
-  .installation-tabs button[aria-selected="true"] { color: #f4f1eb; border-bottom-color: #f04444; }
-  .installation-tabs button:hover { color: #f4f1eb; }
-  .installation-tabs button:focus-visible { outline: 2px solid #ffcf54; outline-offset: 3px; }
+  .download-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; width: min(100%, 420px); margin: 0 auto .7rem; }
+  .download-controls[hidden] { display: none; }
+  .control-field { display: grid; gap: .4rem; min-width: 0; }
+  .control-field label { color: #7a7880; font: 600 .68rem 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
+  .select-field { position: relative; }
+  .select-icon { position: absolute; top: 13px; left: .75rem; color: #b8b6bc; pointer-events: none; }
+  .control-select { width: 100%; min-height: 42px; padding: .55rem .7rem .55rem 2.35rem; border: 1px solid rgba(255, 255, 255, .18); border-radius: .6rem; background: #1b1b24; color: #f4f1eb; font: 600 .76rem 'JetBrains Mono', monospace; cursor: pointer; }
+  .control-select:hover, .control-select:focus-visible { border-color: #f04444; outline: none; }
   .installation-panel[hidden] { display: none; }
-  /* ── Channel Switcher ── */
-  .channel-switcher { display: flex; justify-content: center; margin-bottom: 1rem; }
-  .channel-switcher[hidden] { display: none; }
 
-  .channel-track {
-    position: relative;
-    display: inline-flex;
-    align-items: stretch;
-    padding: 3px;
-    border-radius: 0.65rem;
-    background: #0d0d11;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
-  }
-
-  .channel-indicator {
-    position: absolute;
-    top: 3px;
-    bottom: 3px;
-    border-radius: 0.48rem;
-    background: #f04444;
-    box-shadow: 0 0 16px rgba(240, 68, 68, 0.35);
-    transition: left 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
-    pointer-events: none;
-  }
-
-  .channel-track [role="tab"] {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.5rem 1.1rem;
-    border: none;
-    border-radius: 0.48rem;
-    background: transparent;
-    color: #7a7880;
-    font: 700 0.75rem/1 'JetBrains Mono', monospace;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    transition: color 0.18s ease;
-    white-space: nowrap;
-  }
-
-  .channel-track [role="tab"][aria-selected="true"] { color: #ffffff; }
-  .channel-track [role="tab"]:focus-visible { outline: 2px solid #ffcf54; outline-offset: 3px; }
-
-  .channel-note { text-align: center; margin-bottom: 1.5rem; }
+  .channel-note { margin: 0 0 1.5rem; text-align: center; color: #7a7880; font-size: .82rem; }
 
   .download-section {
-    padding-top: clamp(2.5rem, 5vw, 4rem);
+    padding-top: clamp(1.75rem, 3.5vw, 2.75rem);
     padding-bottom: 1.5rem;
   }
 
   .section-intro {
     max-width: 680px;
-    margin: 0 auto 2.2rem;
+    margin: 0 auto 1.5rem;
     text-align: center;
   }
 
@@ -460,8 +398,8 @@ const downloadCards = [
   }
 
   .section-intro h1 {
-    margin: 0.8rem 0 0;
-    font-size: clamp(2.4rem, 4.5vw, 4.2rem);
+    margin: 0.6rem 0 0;
+    font-size: clamp(2.2rem, 4vw, 3.4rem);
     line-height: 0.98;
     color: #f4f1eb;
   }
@@ -776,12 +714,12 @@ const downloadCards = [
     }
 
     .section-intro {
-      margin-bottom: 1.15rem;
+      margin-bottom: 1rem;
     }
 
     .section-intro h1 {
       margin-top: 0.45rem;
-      font-size: clamp(2rem, 10vw, 2.55rem);
+      font-size: clamp(1.8rem, 8.5vw, 2.2rem);
       line-height: 0.96;
     }
 

@@ -1,18 +1,24 @@
 ---
-import { Copy, Download, ArrowUpRight } from 'lucide-astro';
+import { Copy, Download, ArrowUpRight, Container, Globe, Monitor, BookOpen } from 'lucide-astro';
 import browserCompose from '../../../tool/docker/compose.yaml?raw';
 import desktopCompose from '../../../tool/docker/compose.desktop.yaml?raw';
 ---
 
-<section id="docker-panel" class="docker-panel" role="tabpanel" aria-labelledby="docker-install-tab" hidden
+<section id="docker-panel" class="docker-panel" hidden
   data-browser-compose={browserCompose} data-desktop-compose={desktopCompose}>
   <div class="docker-copy">
-    <h2>Run Senpwai in Docker</h2>
+    <div class="docker-head">
+      <div class="docker-icon"><Container size={20} aria-hidden="true" /></div>
+      <div>
+        <h2>Docker</h2>
+        <p class="docker-tagline">Servers, NAS &amp; Linux desktops</p>
+      </div>
+    </div>
     <p class="docker-intro">Pull a prebuilt image and run Senpwai on a computer, server or NAS. No compilation needed. Settings and downloads live in mounted folders.</p>
     <fieldset class="docker-modes">
       <legend>Open it in</legend>
-      <label><input type="radio" name="docker-mode" value="browser" checked /><span><strong>Browser</strong><small>Docker Desktop, servers, NAS</small></span></label>
-      <label><input type="radio" name="docker-mode" value="desktop" /><span><strong>Linux desktop</strong><small>Native X11 or Wayland window</small></span></label>
+      <label><input type="radio" name="docker-mode" value="browser" checked /><span><Globe size={16} aria-hidden="true" /><strong>Browser</strong><small>Docker Desktop, servers, NAS</small></span></label>
+      <label><input type="radio" name="docker-mode" value="desktop" /><span><Monitor size={16} aria-hidden="true" /><strong>Linux desktop</strong><small>Native X11 or Wayland window</small></span></label>
     </fieldset>
     <ol class="docker-steps">
       <li>Save <code>compose.yaml</code> in a folder for your Docker setup.</li>
@@ -20,10 +26,14 @@ import desktopCompose from '../../../tool/docker/compose.desktop.yaml?raw';
       <li>Pull and start Senpwai: <code>docker compose up -d --pull always</code></li>
       <li id="docker-open">Open <a href="https://localhost:3001" target="_blank" rel="noopener noreferrer">https://localhost:3001</a> and sign in as <code>senpwai</code>.</li>
     </ol>
-    <p class="docker-image">Prebuilt image: <a id="docker-image-link" href="https://github.com/SenZmaKi/Senpwai/pkgs/container/senpwai" target="_blank" rel="noopener noreferrer"><code id="docker-image-name">ghcr.io/senzmaki/senpwai:browser</code> <ArrowUpRight size={12} aria-hidden="true" /></a></p>
-    <a class="docker-guide" href="https://github.com/SenZmaKi/Senpwai/blob/master/docs/docker/README.md" target="_blank" rel="noopener noreferrer">
-      Setup, Wayland &amp; update guide <ArrowUpRight size={14} aria-hidden="true" />
-    </a>
+    <div class="docker-links">
+      <a id="docker-image-link" href="https://github.com/SenZmaKi/Senpwai/pkgs/container/senpwai" target="_blank" rel="noopener noreferrer">
+        <Container size={14} aria-hidden="true" /><code id="docker-image-name">ghcr.io/senzmaki/senpwai:browser</code><ArrowUpRight size={12} aria-hidden="true" />
+      </a>
+      <a class="docker-guide" href="https://github.com/SenZmaKi/Senpwai/blob/master/docs/docker/README.md" target="_blank" rel="noopener noreferrer">
+        <BookOpen size={14} aria-hidden="true" />Setup, Wayland &amp; update guide<ArrowUpRight size={12} aria-hidden="true" />
+      </a>
+    </div>
   </div>
   <div class="docker-recipe">
     <div class="recipe-top">
@@ -88,6 +98,7 @@ import desktopCompose from '../../../tool/docker/compose.desktop.yaml?raw';
     try {
       await navigator.clipboard.writeText(compose);
       copy.querySelector('span')!.textContent = 'Copied';
+      setTimeout(() => { copy.querySelector('span')!.textContent = 'Copy'; }, 2000);
     } catch {
       status.textContent = 'Clipboard access failed. Save compose.yaml instead.';
     }
@@ -106,34 +117,36 @@ import desktopCompose from '../../../tool/docker/compose.desktop.yaml?raw';
 </script>
 
 <style>
-  .docker-panel { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(1.5rem, 4vw, 3.5rem); padding: clamp(1.25rem, 3vw, 2.25rem); border: 1px solid rgba(255, 255, 255, .07); border-radius: 1rem; background: rgba(18, 18, 23, .4); }
+  .docker-panel { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(1.5rem, 4vw, 3rem); padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid rgba(255, 255, 255, .07); border-radius: 1rem; background: linear-gradient(145deg, rgba(28, 28, 38, .55) 0%, rgba(18, 18, 23, .4) 60%); }
   .docker-panel[hidden] { display: none; }
-  h2 { font: 700 clamp(1.35rem, 2.2vw, 1.7rem)/1.15 'Outfit', sans-serif; letter-spacing: -.02em; margin: 0 0 .6rem; color: #f4f1eb; }
-  .docker-intro { margin: 0; color: #a7a5ad; line-height: 1.65; font-size: .92rem; }
-  .docker-modes { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1.6rem 0 0; padding: 0; border: 0; }
-  legend { margin-bottom: .6rem; padding: 0; color: #7a7880; font: 600 .7rem 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
+  .docker-head { display: flex; align-items: center; gap: .85rem; margin-bottom: 1rem; }
+  .docker-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: .65rem; background: rgba(240, 68, 68, .12); border: 1px solid rgba(240, 68, 68, .25); color: #ff5252; }
+  h2 { font: 700 1.35rem/1.15 'Outfit', sans-serif; letter-spacing: -.02em; margin: 0; color: #f4f1eb; }
+  .docker-tagline { margin: .2rem 0 0; color: #7a7880; font: 500 .74rem 'JetBrains Mono', monospace; }
+  .docker-intro { margin: 0; color: #a7a5ad; line-height: 1.65; font-size: .9rem; }
+  .docker-modes { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1.5rem 0 0; padding: 0; border: 0; min-width: 0; }
+  legend { margin-bottom: .55rem; padding: 0; color: #7a7880; font: 600 .68rem 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
   .docker-modes label { position: relative; cursor: pointer; }
   .docker-modes input { position: absolute; opacity: 0; }
-  .docker-modes label > span { display: grid; gap: .2rem; height: 100%; padding: .7rem .85rem; border: 1px solid rgba(255, 255, 255, .08); border-radius: .6rem; transition: border-color .15s ease, background .15s ease; }
-  .docker-modes strong { font-size: .88rem; color: #d2cfd7; }
-  .docker-modes small { font-size: .74rem; color: #7a7880; }
+  .docker-modes label > span { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: .55rem; row-gap: .15rem; height: 100%; padding: .7rem .85rem; border: 1px solid rgba(255, 255, 255, .08); border-radius: .6rem; background: rgba(10, 10, 13, .35); color: #7a7880; transition: border-color .15s ease, background .15s ease, color .15s ease; }
+  .docker-modes strong { font-size: .86rem; color: #d2cfd7; }
+  .docker-modes small { grid-column: 1 / -1; font-size: .72rem; color: #7a7880; }
   .docker-modes label:hover > span { border-color: rgba(255, 255, 255, .18); }
-  .docker-modes input:checked + span { border-color: rgba(240, 68, 68, .55); background: rgba(240, 68, 68, .06); }
+  .docker-modes input:checked + span { border-color: rgba(240, 68, 68, .5); background: rgba(240, 68, 68, .07); color: #ff5252; }
   .docker-modes input:checked + span strong { color: #f4f1eb; }
   .docker-modes input:focus-visible + span { outline: 2px solid #ffcf54; outline-offset: 2px; }
-  .docker-steps { counter-reset: step; list-style: none; margin: 1.6rem 0 0; padding: 0; color: #a7a5ad; line-height: 1.65; font-size: .86rem; }
-  .docker-steps li { counter-increment: step; position: relative; margin: .55rem 0; padding-left: 1.6rem; }
-  .docker-steps li::before { content: counter(step); position: absolute; left: 0; color: #5d5b63; font: 600 .75rem/1.65rem 'JetBrains Mono', monospace; }
+  .docker-steps { counter-reset: step; list-style: none; margin: 1.5rem 0 0; padding: 0; color: #a7a5ad; line-height: 1.65; font-size: .86rem; }
+  .docker-steps li { counter-increment: step; position: relative; margin: .6rem 0; padding-left: 2rem; }
+  .docker-steps li::before { content: counter(step); position: absolute; left: 0; top: .15rem; width: 1.3rem; height: 1.3rem; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .1); border-radius: 50%; color: #a7a5ad; font: 600 .66rem/1 'JetBrains Mono', monospace; }
   .docker-steps :global(code) { padding: .05rem .3rem; border-radius: .3rem; background: rgba(255, 255, 255, .05); color: #d2cfd7; overflow-wrap: anywhere; font-size: .78rem; }
   .docker-steps :global(a) { color: #d2cfd7; text-decoration: underline; text-decoration-color: #59535a; text-underline-offset: 3px; }
-  .docker-image { margin: 1rem 0 0; color: #a7a5ad; font-size: .78rem; overflow-wrap: anywhere; }
-  .docker-image a { color: #d2cfd7; text-decoration: underline; text-underline-offset: 3px; }
-  .docker-image a:hover { color: #f4f1eb; }
-  .docker-guide { display: inline-flex; gap: .35rem; align-items: center; margin-top: .9rem; color: #a7a5ad; font-size: .82rem; transition: color .15s ease; }
-  .docker-guide:hover { color: #f4f1eb; }
-  .docker-recipe { min-width: 0; align-self: start; border: 1px solid rgba(255, 255, 255, .07); border-radius: .75rem; background: #0a0a0d; overflow: hidden; }
-  .recipe-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .55rem .6rem .55rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, .06); font: 500 .74rem 'JetBrains Mono', monospace; color: #7a7880; }
-  .docker-channel { margin-left: .5rem; color: #5d5b63; }
+  .docker-links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .06); }
+  .docker-links a { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; color: #a7a5ad; font-size: .8rem; transition: color .15s ease; }
+  .docker-links a:hover { color: #f4f1eb; }
+  .docker-links code { font-size: .74rem; overflow-wrap: anywhere; }
+  .docker-recipe { position: sticky; top: 6rem; min-width: 0; align-self: start; border: 1px solid rgba(255, 255, 255, .08); border-radius: .75rem; background: #0a0a0d; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, .35); }
+  .recipe-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem .6rem .5rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, .06); background: rgba(255, 255, 255, .02); font: 500 .74rem 'JetBrains Mono', monospace; color: #a7a5ad; }
+  .docker-channel { margin-left: .5rem; padding: .15rem .45rem; border-radius: .35rem; border: 1px solid rgba(255, 207, 84, .2); color: #ffcf54; font-size: .66rem; }
   .recipe-actions { display: flex; gap: .25rem; }
   .recipe-button { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .6rem; border: 0; border-radius: .4rem; background: transparent; color: #a7a5ad; font: 600 .74rem 'Plus Jakarta Sans', sans-serif; cursor: pointer; transition: color .15s ease, background .15s ease; }
   .recipe-button:hover:not(:disabled) { color: #f4f1eb; background: rgba(255, 255, 255, .06); }
@@ -141,6 +154,6 @@ import desktopCompose from '../../../tool/docker/compose.desktop.yaml?raw';
   .recipe-button:disabled { opacity: .4; cursor: not-allowed; }
   pre { max-height: 30rem; overflow: auto; margin: 0; padding: 1rem 1.1rem; font: 500 .74rem/1.75 'JetBrains Mono', monospace; color: #c9c5ce; tab-size: 2; }
   #docker-status { margin: 0; padding: .6rem 1rem; border-top: 1px solid rgba(255, 255, 255, .06); color: #7a7880; font-size: .74rem; line-height: 1.5; }
-  @media (max-width: 850px) { .docker-panel { grid-template-columns: 1fr; } }
+  @media (max-width: 850px) { .docker-panel { grid-template-columns: 1fr; } .docker-recipe { position: static; } }
   @media (max-width: 420px) { .docker-modes { grid-template-columns: 1fr; } }
 </style>

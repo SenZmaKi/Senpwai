@@ -1,12 +1,11 @@
-const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-installation]')];
+type Installation = 'apps' | 'docker';
 
-function selectInstallation(value: 'apps' | 'docker', updateUrl = true) {
-  for (const tab of tabs) {
-    const selected = tab.dataset.installation === value;
-    tab.setAttribute('aria-selected', String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-    const panel = document.getElementById(tab.getAttribute('aria-controls')!);
-    if (panel) panel.hidden = !selected;
+const select = document.querySelector<HTMLSelectElement>('#installation-select')!;
+
+function selectInstallation(value: Installation, updateUrl = true) {
+  select.value = value;
+  for (const option of select.options) {
+    document.getElementById(`${option.value}-panel`)!.hidden = option.value !== value;
   }
   if (updateUrl) {
     const url = new URL(location.href);
@@ -15,17 +14,5 @@ function selectInstallation(value: 'apps' | 'docker', updateUrl = true) {
   }
 }
 
-tabs.forEach((tab, index) => {
-  tab.addEventListener('click', () => selectInstallation(tab.dataset.installation as 'apps' | 'docker'));
-  tab.addEventListener('keydown', (event) => {
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-      : event.key === 'ArrowRight' ? (index + 1) % tabs.length
-      : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : undefined;
-    if (next === undefined) return;
-    event.preventDefault();
-    tabs[next].focus();
-    tabs[next].click();
-  });
-});
-
+select.addEventListener('change', () => selectInstallation(select.value as Installation));
 selectInstallation(new URLSearchParams(location.search).get('install') === 'docker' ? 'docker' : 'apps', false);
