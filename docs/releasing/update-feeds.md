@@ -27,19 +27,20 @@ keys. See [signing-keys.md](signing-keys.md).
   `x64` architecture).
 - Windows: unsigned Inno Setup installers (`windows`, `x64` and `arm64`).
 - Linux: AppImage (`linux`, architecture matching the runner).
-- macOS: universal arm64/x86_64 ad-hoc-signed ZIP referenced by the appcast and
+- macOS: universal arm64/x86_64 self-signed ZIP referenced by the appcast and
   signed with Sparkle's Ed25519 key. Developer ID/notarization remain optional
   if that policy changes.
 
 The DMG is the human-facing macOS installer. The ZIP is Sparkle's update
-payload. Both contain the same ad-hoc-signed app, so Gatekeeper approval remains
+payload. Both contain the same self-signed app, so Gatekeeper approval remains
 required only for the first installation.
 
 ## macOS signature check
 
-For the current unpaid macOS distribution path, Xcode ad-hoc signs the app and
+For the current unpaid macOS distribution path, Xcode ad-hoc signs the app,
 the `Seal Nested Helpers` phase repairs LaunchAtLogin's post-signature bundle-ID
-rewrite. Every release build must pass the structural signature check before it
+rewrite, and release CI re-signs the bundle with the self-signed certificate
+(`macos/scripts/sign_app.sh`). Every release build must pass the structural signature check before it
 is archived:
 
 ```sh
@@ -48,7 +49,7 @@ sh macos/scripts/verify_app_signature.sh \
 ```
 
 This prevents Gatekeeper's genuinely malformed-signature failure. It does not
-make an ad-hoc signature trusted or notarized; first-time users still need to
+make a self-signed signature trusted or notarized; first-time users still need to
 approve Senpwai through macOS Privacy & Security.
 
 ## Docker notifications

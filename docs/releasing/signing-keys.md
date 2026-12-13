@@ -31,8 +31,19 @@ The public keys trusted by v3 clients are:
   signed live manifest before independently announcing to Discord and Reddit.
 - GitHub's workflow token publishes Pages and Releases. It is not an artifact
   signing key.
-- macOS currently uses ad-hoc bundle signing. The Sparkle key authenticates the
-  downloaded update archive; it is not an Apple code-signing identity.
+- macOS bundles are signed with a self-signed `Senpwai Code Signing`
+  certificate (SHA-1 `1C73EA9A8B70D0441D6369EE07A9C410809AD29E`, valid until
+  2046). Its designated requirement, `identifier … and certificate leaf =
+  H"…"`, stays the same across releases, so keychain items stay readable
+  after updates; an ad-hoc cdhash changes every build and makes macOS ask for
+  keychain access again. Actions secrets are
+  `MACOS_CODESIGN_CERTIFICATE_BASE64` (the PKCS#12) and
+  `MACOS_CODESIGN_CERTIFICATE_PASSWORD`, with Keychain recovery entries named
+  `com.senzmaki.senpwai.signing.` plus the lowercase secret name. The PKCS#12,
+  certificate and password are in `My Drive/Senpwai/macos-codesign/`, mode 600.
+  Never regenerate it: a new certificate changes the identity once more. It is
+  not an Apple identity, so Gatekeeper still treats the app as unidentified. The
+  Sparkle key separately authenticates the downloaded update archive.
 
 ## Recovery
 

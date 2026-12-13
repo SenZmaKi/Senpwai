@@ -205,7 +205,13 @@ jobs:
           actual_feed="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' macos/Runner/Info.plist)"
           test "$actual_feed" = "$expected_feed"
 
-      - name: Build ad-hoc-signed release app
+      - name: Import macOS signing certificate
+        env:
+          MACOS_CODESIGN_CERTIFICATE_BASE64: ${{ secrets.MACOS_CODESIGN_CERTIFICATE_BASE64 }}
+          MACOS_CODESIGN_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CODESIGN_CERTIFICATE_PASSWORD }}
+        run: sh macos/scripts/import_signing_certificate.sh
+
+      - name: Build release app
         shell: bash
         run: |
           set -euo pipefail
@@ -234,6 +240,7 @@ jobs:
             [[ " $architectures " == *" x86_64 "* ]]
           done
 
+          sh macos/scripts/sign_app.sh "$built_app"
           sh macos/scripts/verify_app_signature.sh "$built_app"
           mkdir -p "$release_dir" "$package_root" "$dmg_root" "$extracted_root"
           /usr/bin/ditto "$built_app" "$package_root/$APP_NAME.app"

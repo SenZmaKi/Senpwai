@@ -48,7 +48,7 @@ artifacts in parallel:
 
 - signed Android APKs for ARM, ARM64, and x64;
 - Linux AppImages for x64 and ARM64;
-- an ad-hoc-signed universal macOS app, DMG, Sparkle ZIP, and appcast
+- a self-signed universal macOS app, DMG, Sparkle ZIP, and appcast
   (macOS 15 runner, Xcode 26.3);
 - unsigned Windows Inno Setup installers for x64 and ARM64.
 
