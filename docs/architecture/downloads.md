@@ -25,6 +25,16 @@ counts nor payload length authorize byte reuse.
   [android.md](android.md)) and restores saved network settings before native
   startup. Updating the app checkpoints downloads instead of cancelling them.
 
+## HTTP transport
+
+The download worker uses the native HTTP/1.1 client for episode files and app
+updates. The shared API client prefers HTTP/2 for ordinary requests and uses
+HTTP/1.1 for stream and byte responses, including file probes and torrent
+metadata. In live four-part downloads, HTTP/1.1 completed a 24.3 MB GitHub file
+in 3.87 seconds versus 46.12 seconds over HTTP/2, and a 10.5 MB OVH file in 2.91
+seconds versus 41.00 seconds. The transfer and recovery machinery is shared
+across both transports.
+
 ## Recovery policy
 
 User-paused, completed, cancelled, failed, and needs-attention jobs preserve

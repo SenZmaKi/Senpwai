@@ -179,9 +179,9 @@ the app is closed; see [android.md](android.md).
   private addresses the manifest declares, but this is checked on the URL
   before connecting. A public hostname that resolves to a private address, or
   a redirect to one, gets through. A real guard would have to check each
-  socket as it connects, and the HTTP/2 download adapter has no hook for
-  that. The risk is blind GETs to LAN devices by an extension the user
-  installed, so this was accepted.
+  socket as it connects; that guard is not currently implemented. The risk is
+  blind GETs to LAN devices by an extension the user installed, so this was
+  accepted.
 - **No migration:** settings, queue entries and tracked anime saved before
   sources became extensions don't carry over their old source choices. That
   was accepted.
